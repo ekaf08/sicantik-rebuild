@@ -237,6 +237,7 @@ class ModalController extends Controller
         };
 
         return response()->json([
+<<<<<<< HEAD
             'id'           => $p->id,
             'judul'        => strtoupper($p->alias),
             'tb_dashboard' => $p->tb_dashboard,
@@ -250,6 +251,22 @@ class ModalController extends Controller
             'bisa_edit'    => $bisaEdit,
             'bisa_tambah'  => $bisaTambah,
             'bisa_input'   => $bisaInput,
+=======
+            'id'            => $p->id,
+            'id_pertanyaan' => (int) $p->id,
+            'alias'         => $p->alias,
+            'tb_dashboard'  => $p->tb_dashboard,
+            'judul'         => strtoupper($p->nama_pertanyaan),
+            'jenis_form'    => $jenis,
+            'tampilan'      => $tampilan,
+            'url_agregat'   => self::URL_AGREGAT[$p->tb_dashboard] ?? '/pokja-3/agregat',
+            'bisa_input'    => (bool) $bisaInput,
+            'bisa_tambah'   => (bool) ($kelSesuai && ($kaderPokja3 || $isDetailPokja4)),
+            'bisa_edit'     => (bool) ($kelSesuai && ($kaderPokja3 || $isDetailPokja4)),
+            'bisa_ubah'     => (bool) ($kelSesuai && ($kaderPokja3 || $isDetailPokja4)),
+            'kolom'         => $kolom,
+            'rows'          => $rows,
+>>>>>>> f4a49a0 (Perbaiki konflik merge di ModalController)
         ]);
     }
 
