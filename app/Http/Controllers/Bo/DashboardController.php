@@ -176,8 +176,9 @@ class DashboardController extends Controller
 
         $mapPokja2 = [
             'warga_3_buta' => 'warga_buta',         'tpk3_pkk' => 'tpk3_pkk',
-            'damas_pkk' => 'damas_pkk',             'pemula_psrt' => 'up2k_pemula',
-            'madya_psrt' => 'up2k_madya',           'anggota' => 'koperasi_anggota',
+            'damas_pkk' => 'damas_pkk',             'pemula_psrt' => 'pemula_psrt',
+            'madya_psrt' => 'madya_psrt',           'mandiri_psrt' => 'mandiri_psrt',
+            'anggota' => 'koperasi_anggota',
             'tutor_kf' => 'tutor_kf',               'kader_koperasi' => 'kader_koperasi',
             'kader_keterampilan' => 'kader_keterampilan',
             'kader_bkb' => 'kader_bkb',             'lp3_pkk' => 'lp3_pkk',
@@ -472,13 +473,14 @@ class DashboardController extends Controller
 
         $mapPokja2 = [
             'warga_3_buta' => 'warga_buta',         'tpk3_pkk' => 'tpk3_pkk',
-            'damas_pkk' => 'damas_pkk',             'pemula_psrt' => 'up2k_pemula',
-            'madya_psrt' => 'up2k_madya',           'anggota' => 'koperasi_anggota',
+            'damas_pkk' => 'damas_pkk',             'pemula_psrt' => 'pemula_psrt',
+            'madya_psrt' => 'madya_psrt',           'mandiri_psrt' => 'mandiri_psrt',
+            'anggota' => 'koperasi_anggota',
             'tutor_kf' => 'tutor_kf',               'kader_koperasi' => 'kader_koperasi',
             'kader_keterampilan' => 'kader_keterampilan',
             'kader_bkb' => 'kader_bkb',             'lp3_pkk' => 'lp3_pkk',
         ];
-
+        
         $cacah = DB::table('d_kader_2026')
             ->where('id_kec', $idKec)->where('periode', 2026)->whereNull('deleted_at')
             ->tap($filterKel)
