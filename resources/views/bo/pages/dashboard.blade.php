@@ -2230,7 +2230,13 @@ function bukaFormPopup(judul, isEdit, htmlBody, onSimpan) {
 document.addEventListener('click', function (e) {
   const el = e.target.closest('.agregat-trigger[data-id]');
   if (!el) return;
-  ctx = { id: el.dataset.id, kec: el.dataset.kecId, kel: el.dataset.kelId ?? 0, nama: el.dataset.kecNama };
+  ctx = {
+    id: el.dataset.id,
+    kec: el.dataset.kecId,
+    kel: el.dataset.kelId ?? 0,
+    isTp: el.dataset.isTp ?? 0,
+    nama: el.dataset.kecNama
+  };
   muat();
 });
 
@@ -2452,7 +2458,7 @@ function formPokja1(data = null) {
 }
 
 function muat() {
-  fetch(`/modal/${ctx.id}?kec=${ctx.kec}&kel=${ctx.kel}`, { headers: { 'Accept': 'application/json' } })
+  fetch(`/modal/${ctx.id}?kec=${ctx.kec}&kel=${ctx.kel}&is_tp=${ctx.isTp ?? 0}`, { headers: { 'Accept': 'application/json' } })
     .then(async r => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.message || `Error ${r.status}`);

@@ -155,7 +155,6 @@ class DashboardController extends Controller
 
         $basePokja2 = DB::table('d_pokja_2_2026')
             ->where('periode', 2026)
-            ->whereNotNull('id_kel')
             ->selectRaw('id_kec,
                 COALESCE(SUM(pemula_kelp), 0) AS pemula_kelp,
                 COALESCE(SUM(madya_kelp), 0) AS madya_kelp,
@@ -342,6 +341,28 @@ class DashboardController extends Controller
             }
             $dataPokja2[$idKec]->taman_bacaan = $total;
         }
+
+        // === BARIS TAMBAHAN: TP PKK KOTA (id_kec = 32, id_kel IS NULL) ===
+        $tpPkkKota = (object) ['id_kec' => 32, 'id_kel' => null];
+        foreach ($kolomPokja2 as $k) {
+            $tpPkkKota->{$k->alias} = 0;
+        }
+
+        $cacahKota = DB::table('d_kader_2026')
+            ->where('id_kec', 32)
+            ->whereNull('id_kel')
+            ->where('periode', 2026)
+            ->whereNull('deleted_at')
+            ->whereIn('jenis_kader', array_values($mapPokja2))
+            ->selectRaw('jenis_kader, COUNT(*) AS total')
+            ->groupBy('jenis_kader')
+            ->get();
+
+        foreach ($cacahKota as $r) {
+            $tpPkkKota->{$aliasDariJenis[$r->jenis_kader]} = $r->total;
+        }
+
+        $dataPokja2['tp_pkk'] = $tpPkkKota;
 
         $pokja3      = Pokja3Controller::getRekapData(2026);
         $kolomPokja3 = $pokja3['kolomPokja3'];
@@ -655,6 +676,43 @@ class DashboardController extends Controller
                 $dataPokja2[$kelId] = (object) ['id_kel' => $kelId];
             }
             $dataPokja2[$kelId]->taman_bacaan = $total;
+        }
+
+        // === BARIS TAMBAHAN: TP PKK KECAMATAN (hanya jika bukan login akun Kelurahan) ===
+        if ($idKel === null) {
+            $tpPkkKec = (object) ['id_kec' => $idKec, 'id_kel' => null];
+            foreach ($kolomPokja2 as $k) {
+                $tpPkkKec->{$k->alias} = 0;
+            }
+
+            $baseKec = DB::table('d_pokja_2_2026')
+                ->where('id_kec', $idKec)
+                ->whereNull('id_kel')
+                ->where('periode', 2026)
+                ->first();
+
+            if ($baseKec) {
+                $tpPkkKec->pemula_kelp  = (int) ($baseKec->pemula_kelp ?? 0);
+                $tpPkkKec->madya_kelp   = (int) ($baseKec->madya_kelp ?? 0);
+                $tpPkkKec->mandiri_kelp = (int) ($baseKec->mandiri_kelp ?? 0);
+                $tpPkkKec->koperasi     = (int) ($baseKec->koperasi ?? 0);
+            }
+
+            $cacahKec = DB::table('d_kader_2026')
+                ->where('id_kec', $idKec)
+                ->whereNull('id_kel')
+                ->where('periode', 2026)
+                ->whereNull('deleted_at')
+                ->whereIn('jenis_kader', array_values($mapPokja2))
+                ->selectRaw('jenis_kader, COUNT(*) AS total')
+                ->groupBy('jenis_kader')
+                ->get();
+
+            foreach ($cacahKec as $r) {
+                $tpPkkKec->{$aliasDariJenis[$r->jenis_kader]} = $r->total;
+            }
+
+            $dataPokja2['tp_pkk'] = $tpPkkKec;
         }
 
         $pokja3 = Pokja3Controller::getRekapData(2026, $idKec);

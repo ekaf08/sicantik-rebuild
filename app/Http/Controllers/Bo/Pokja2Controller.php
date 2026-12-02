@@ -88,7 +88,8 @@ class Pokja2Controller extends Controller
             ->where('periode', $periode)
             ->whereNull('deleted_at')
             ->whereIn('jenis_kader', array_values($mapKader))
-            ->whereNotNull($keyWilayah);
+            ->whereNotNull($keyWilayah)
+            ->where($keyWilayah, '>', 0); // <-- TAMBAHKAN INI
         if ($idKec) {
             $qKader->where('id_kec', $idKec);
         }
@@ -169,6 +170,31 @@ class Pokja2Controller extends Controller
             $qTb->where('id_kec', $idKec);
         }
         $isiNilai($qTb->selectRaw("$keyWilayah, COUNT(*) AS total")->groupBy($keyWilayah)->pluck('total', $keyWilayah), 'taman_bacaan');
+
+        // 7. Baris khusus TP PKK KECAMATAN (saat $idKec ada) atau TP PKK KOTA (saat $idKec null)
+        $tpObj = (object) [];
+        foreach ($kolomPokja2 as $k) {
+            $tpObj->{$k->alias} = 0;
+        }
+
+        $qTp = DB::table('d_kader_2026')
+            ->where('periode', $periode)
+            ->whereNull('deleted_at')
+            ->whereIn('jenis_kader', ['kader_koperasi', 'kader_keterampilan'])
+            ->where(fn ($q) => $q->whereNull('id_kel')->orWhere('id_kel', 0));
+
+        if ($idKec) {
+            $qTp->where('id_kec', $idKec);
+        } else {
+            // Tingkat Kota (id_kec = 32 sesuai master kota Surabaya)
+            $qTp->where('id_kec', 32);
+        }
+
+        foreach ($qTp->selectRaw('jenis_kader, COUNT(*) AS total')->groupBy('jenis_kader')->get() as $r) {
+            $tpObj->{$r->jenis_kader} = $r->total;
+        }
+
+        $dataPokja2['tp_pkk'] = $tpObj;
 
         return [
             'kolomPokja2' => $kolomPokja2,

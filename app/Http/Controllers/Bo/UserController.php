@@ -125,7 +125,7 @@ class UserController extends Controller
                 'regex:/[@$!%*#?&]/', // harus ada simbol
             ],
             'id_kec' => 'required|exists:m_kecamatan,id_kec',
-            'id_kel' => 'required|exists:m_kelurahan,id_kel',
+            'id_kel' => 'nullable|exists:m_kelurahan,id_kel',
             'role_id' => 'required|exists:roles,id',
         ], [
             'password.regex' => 'Password harus mengandung setidaknya satu huruf besar, satu huruf kecil, satu angka, dan satu simbol karakter khusus.'
@@ -136,8 +136,8 @@ class UserController extends Controller
             'username' => $request->username,
             'email' => $request->email,
             'password' => bcrypt($request->password),
-            'id_kec' => $request->id_kec,
-            'id_kel' => $request->id_kel,
+            'id_kec' => $request->filled('id_kec') ? $request->id_kec : null,
+            'id_kel' => $request->filled('id_kel') ? $request->id_kel : null,
             'role_id' => $request->role_id,
         ]);
 
@@ -282,7 +282,7 @@ class UserController extends Controller
                 'regex:/[@$!%*#?&]/'
             ],
             'id_kec' => 'required|exists:m_kecamatan,id_kec',
-            'id_kel' => 'required|exists:m_kelurahan,id_kel',
+            'id_kel' => 'nullable|exists:m_kelurahan,id_kel',
             'role_id' => 'required|exists:roles,id',
         ], [
             'password.regex' => 'Password harus mengandung setidaknya satu huruf besar, satu huruf kecil, satu angka, dan satu simbol karakter khusus.'
@@ -292,8 +292,8 @@ class UserController extends Controller
             'name' => $request->name,
             'username' => $request->username,
             'email' => $request->email,
-            'id_kec' => $request->id_kec,
-            'id_kel' => $request->id_kel,
+            'id_kec' => $request->filled('id_kec') ? $request->id_kec : null,
+            'id_kel' => $request->filled('id_kel') ? $request->id_kel : null,
             'role_id' => $request->role_id,
         ];
 

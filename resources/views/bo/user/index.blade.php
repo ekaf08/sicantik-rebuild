@@ -172,7 +172,7 @@
 
                         <!-- Pilih Kelurahan -->
                         <div class="mb-7">
-                            <label class="required fw-semibold fs-6 mb-2">Kelurahan</label>
+                            <label class="fw-semibold fs-6 mb-2">Kelurahan</label>
                             <select name="id_kel" id="id_kel" class="form-select form-select-solid" data-control="select2" data-dropdown-parent="#kt_modal_add_users">
                                 <option value="">Pilih Kecamatan dulu</option>
                             </select>

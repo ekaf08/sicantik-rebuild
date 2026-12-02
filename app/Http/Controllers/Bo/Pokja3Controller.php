@@ -130,7 +130,8 @@ class Pokja3Controller extends Controller
         $validated = $request->validate([
             'id_pertanyaan' => 'required|integer',
             'id_kec'        => 'required|integer',
-            'id_kel'        => 'required|integer',
+            'id_kel'        => 'required|integer|min:0',
+            'is_tp'         => 'nullable|integer|in:0,1',
             'periode'       => 'nullable|integer',
             'nik'           => 'required|digits:16',
             'no_kk'         => 'nullable|string|max:20',
@@ -144,10 +145,9 @@ class Pokja3Controller extends Controller
         ]);
 
         $periode = (int) ($validated['periode'] ?? 2026);
+        $isTp    = (int) ($validated['is_tp'] ?? 0) === 1 && (int) $validated['id_kel'] === 0;
 
-        abort_unless($this->wilayahValid($validated['id_kec'], $validated['id_kel']), 422, 'Kelurahan tidak sesuai dengan kecamatan.');
-
-       $pertanyaan = DB::table('m_pertanyaan_dashboard_2026')
+        $pertanyaan = DB::table('m_pertanyaan_dashboard_2026')
             ->where('id', $validated['id_pertanyaan'])
             ->whereIn('tb_dashboard', ['d_pokja_3_2026', 'd_pokja_2_2026'])
             ->where('is_kader', true)
@@ -158,13 +158,39 @@ class Pokja3Controller extends Controller
 
         abort_if(!$pertanyaan, 422, 'Indikator kader tidak valid.');
 
-        $jenisKader = $pertanyaan->alias; // e.g. 'kader_pangan'
+        $jenisKader = $pertanyaan->alias;
+
+        if ($isTp) {
+            abort_unless(
+                $pertanyaan->tb_dashboard === 'd_pokja_2_2026'
+                    && in_array($jenisKader, ['kader_koperasi', 'kader_keterampilan'], true),
+                422,
+                'Indikator ini tidak tersedia untuk TP PKK Kecamatan.'
+            );
+
+            $kecAda = DB::table('m_kecamatan')
+                ->where('id_kec', $validated['id_kec'])
+                ->whereNull('deleted_at')
+                ->exists();
+            abort_unless($kecAda, 422, 'Kecamatan tidak valid.');
+
+            // Cek hak akses: hanya akun kecamatan bersangkutan (atau superadmin) yang boleh input TP PKK Kecamatan
+            $user = Auth::user();
+            if ($user && !empty($user->id_kec) && (int) $user->id_kec !== 32) {
+                abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengisi data TP PKK Kecamatan.');
+                abort_if((int) $user->id_kec !== (int) $validated['id_kec'], 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
+            }
+        } else {
+            abort_unless((int) $validated['id_kel'] > 0 && $this->wilayahValid($validated['id_kec'], $validated['id_kel']), 422, 'Kelurahan tidak sesuai dengan kecamatan.');
+        }
+
+        $idKelSimpan = $isTp ? null : (int) $validated['id_kel'];
 
         try {
-            DB::transaction(function () use ($validated, $periode, $jenisKader, $pertanyaan) {
+            DB::transaction(function () use ($validated, $periode, $jenisKader, $pertanyaan, $idKelSimpan) {
                 DB::table('d_kader_2026')->insert([
                     'id_kec'        => $validated['id_kec'],
-                    'id_kel'        => $validated['id_kel'],
+                    'id_kel'        => $idKelSimpan,
                     'periode'       => $periode,
                     'jenis_kader'   => $jenisKader,
                     'nik'           => $validated['nik'],
@@ -175,14 +201,16 @@ class Pokja3Controller extends Controller
                     'rt'            => $validated['rt'] ?? null,
                     'alamat'        => $validated['alamat'] ?? null,
                     'no_hp'         => $validated['no_hp'] ?? null,
-                    'jabatan'       => $validated['jabatan'], // Ketua / Wakil Ketua / Sekretaris / Anggota
+                    'jabatan'       => $validated['jabatan'],
                     'nama_role'     => $pertanyaan->nama_pertanyaan,
                     'created_by'    => Auth::id(),
                     'created_at'    => now(),
                     'updated_at'    => now(),
                 ]);
 
-                $this->syncJumlahKader($validated['id_kec'], $validated['id_kel'], $periode, $jenisKader);
+                if ($idKelSimpan !== null) {
+                    $this->syncJumlahKader($validated['id_kec'], $idKelSimpan, $periode, $jenisKader);
+                }
             });
         } catch (QueryException $e) {
             if ($e->getCode() === '23505') {
@@ -199,6 +227,7 @@ class Pokja3Controller extends Controller
             'message' => 'Data kader berhasil ditambahkan.',
         ]);
     }
+
     public function destroyKader($id)
     {
         $kader = DB::table('d_kader_2026')
@@ -225,7 +254,9 @@ class Pokja3Controller extends Controller
                     'deleted_at' => now(),
                 ]);
 
-            $this->syncJumlahKader($kader->id_kec, $kader->id_kel, $kader->periode, $kader->jenis_kader);
+            if (!empty($kader->id_kel)) {
+                $this->syncJumlahKader((int) $kader->id_kec, (int) $kader->id_kel, (int) $kader->periode, $kader->jenis_kader);
+            }
         });
 
         return response()->json([
@@ -233,6 +264,7 @@ class Pokja3Controller extends Controller
             'message' => 'Data kader berhasil dihapus.',
         ]);
     }
+
     public function updateKader(Request $request, $id)
     {
         $validated = $request->validate([

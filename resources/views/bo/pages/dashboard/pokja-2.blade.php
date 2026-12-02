@@ -112,6 +112,7 @@
         </thead>
         <!--end::Table head-->
         <!--begin::Table body-->
+<!--begin::Table body-->
         <tbody>
         @foreach ($baris as $i => $b)
             @php
@@ -123,9 +124,9 @@
                 <td>{{ $i + 1 }}</td>
                 <td class="text-start fw-bold text-uppercase">
                     @if ($lv === 'kecamatan')
-                            <a href="{{ route('pokja-2.kelurahan', ['idKec' => $b->id_kec, 'tab' => 'pokja2']) }}" class="text-primary">{{ $nama }}</a>
+                        <a href="{{ route('pokja-2.kelurahan', ['idKec' => $b->id_kec, 'tab' => 'pokja2']) }}" class="text-primary">{{ $nama }}</a>
                     @else
-                            {{ $nama }}
+                        {{ $nama }}
                     @endif
                 </td>
 
@@ -144,7 +145,47 @@
                 <td>{{ $dataPokja2[$id]->keterangan ?? 0 }}</td>
             </tr>
         @endforeach
+
+        {{-- BARIS TAMBAHAN: TP PKK KECAMATAN / TP PKK KOTA --}}
+        @if (!empty($dataPokja2['tp_pkk']))
+            @php
+                $lvTp         = $level ?? 'kecamatan';
+                $tpRow        = $dataPokja2['tp_pkk'];
+                $namaTpPkk    = $lvTp === 'kelurahan' ? 'TP PKK KECAMATAN' : 'TP PKK KOTA';
+                $kecIdTp      = $lvTp === 'kelurahan' ? $kec->id_kec : 32;
+                // Sesuaikan alias kolom 21 & 22 jika berbeda di database (misal: kader_koperasi, kader_keterampilan)
+                $kolomAktifTp = ['kader_koperasi', 'kader_keterampilan'];
+            @endphp
+            <tr class="fw-bold bg-light-warning">
+                <td>{{ $baris->count() + 1 }}</td>
+                <td class="text-start fw-bold text-uppercase">{{ $namaTpPkk }}</td>
+
+                @foreach ($kolomPokja2 as $idx => $k)
+                    @php
+                        // Kolom tabel ke-21 & 22 adalah index ke-18 & 19 di $kolomPokja2 (karena kolom 1=NO, 2=NAMA)
+                        $noKolom = $idx + 3;
+                        $bolehIsi = in_array($noKolom, [21, 22]) || in_array($k->alias, $kolomAktifTp);
+                    @endphp
+
+                    @if ($bolehIsi && !$k->is_disable)
+                        <td class="agregat-trigger fw-bold text-primary"
+                            data-id="{{ $k->id }}"
+                            data-kec-id="{{ $kecIdTp }}"
+                            data-kec-nama="{{ $namaTpPkk }}"
+                            data-kel-id="0"
+                            data-is-tp="1">
+                            {{ number_format($tpRow->{$k->alias} ?? 0, 0, ',', '.') }}
+                        </td>
+                    @else
+                        <td class="bg-light"></td>
+                    @endif
+                @endforeach
+
+                <td>{{ $tpRow->keterangan ?? '' }}</td>
+            </tr>
+        @endif
         </tbody>
+        <!--end::Table body-->
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
         <tfoot>
