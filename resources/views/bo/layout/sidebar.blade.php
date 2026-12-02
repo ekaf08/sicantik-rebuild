@@ -105,7 +105,8 @@
 
             <!--begin::Sidebar menu-->
             <div id="#kt_app_sidebar_menu" data-kt-menu="true" data-kt-menu-expand="false"
-                class="app-sidebar-menu-primary menu menu-column menu-rounded menu-sub-indention menu-state-bullet-primary app-sidebar-menu-custom">
+                class="app-sidebar-menu-primary menu menu-column menu-rounded menu-sub-indention 
+                        menu-state-bullet-primary app-sidebar-menu-custom">
 
                 <!--begin::Heading-->
                 <div class="menu-item mb-2">
