@@ -159,9 +159,20 @@
                             <input type="password" name="password" class="form-control form-control-solid" placeholder="Masukkan password">
                             <div class="text-muted fs-7 mt-1">Minimal 8 karakter, mengandung huruf besar, huruf kecil, angka, dan simbol (contoh: Pkk@2026!).</div>
                         </div>
-                        <!-- Pilih Kecamatan -->
+                        <!-- Pilih Role (taruh di atas atau tetap di bawah, aman keduanya) -->
                         <div class="mb-7">
-                            <label class="required fw-semibold fs-6 mb-2">Kecamatan</label>
+                            <label class="required fw-semibold fs-6 mb-2">Role</label>
+                            <select name="role_id" id="role_id" class="form-select form-select-solid">
+                                <option value="" data-level="">Pilih Role</option>
+                                @foreach($role as $r)
+                                    <option value="{{ $r->id }}" data-level="{{ $r->level_wilayah }}">{{ $r->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <!-- Pilih Kecamatan -->
+                        <div class="mb-7" id="wrap_kec">
+                            <label class="required fw-semibold fs-6 mb-2" id="label_kec">Kecamatan</label>
                             <select name="id_kec" id="id_kec" class="form-select form-select-solid" data-control="select2" data-dropdown-parent="#kt_modal_add_users">
                                 <option value="">Pilih Kecamatan</option>
                                 @foreach($kecamatan as $kec)
@@ -171,19 +182,10 @@
                         </div>
 
                         <!-- Pilih Kelurahan -->
-                        <div class="mb-7">
-                            <label class="fw-semibold fs-6 mb-2">Kelurahan</label>
+                        <div class="mb-7" id="wrap_kel">
+                            <label class="required fw-semibold fs-6 mb-2" id="label_kel">Kelurahan</label>
                             <select name="id_kel" id="id_kel" class="form-select form-select-solid" data-control="select2" data-dropdown-parent="#kt_modal_add_users">
                                 <option value="">Pilih Kecamatan dulu</option>
-                            </select>
-                        </div>
-                        <div class="mb-7">
-                            <label class="required fw-semibold fs-6 mb-2">Role</label>
-                            <select name="role_id" class="form-select form-select-solid">
-                                <option value="">Pilih Role</option>
-                                @foreach($role as $r)
-                                    <option value="{{ $r->id }}">{{ $r->name }}</option>
-                                @endforeach
                             </select>
                         </div>
                     </div>
@@ -304,7 +306,57 @@
             $('#id_kec').val('').trigger('change');
             $('#id_kel').empty().append('<option value="">Pilih Kecamatan dulu</option>').trigger('change');
             $('#kt_modal_add_users').modal('show');
+            $('#role_id').val('').trigger('change');
+                aturWilayahByRole();
         }
+
+                // Fungsi untuk mengatur tampil/sembunyi dan status wajib (required) pada input Kecamatan & Kelurahan
+                // berdasarkan 'level_wilayah' yang melekat pada Role yang sedang dipilih
+                function aturWilayahByRole() {
+                    // 1. Ambil nilai atribut data-level dari <option> Role yang sedang terpilih (kota / kecamatan / kelurahan)
+                    var level = $('#role_id option:selected').data('level') || '';
+
+                    if (level === 'kelurahan') {
+                        // KASUS 1: Role level Kelurahan (misal: operator kelurahan)
+                        // Tampilkan kedua input wilayah (Kecamatan & Kelurahan)
+                        $('#wrap_kec, #wrap_kel').show();
+                        // Tambahkan tanda bintang merah (class 'required') pada label Kecamatan & Kelurahan
+                        $('#label_kec, #label_kel').addClass('required');
+                        // Setel kedua dropdown wajib diisi sebelum form bisa di-submit
+                        $('#id_kec, #id_kel').prop('required', true);
+
+                    } else if (level === 'kecamatan') {
+                        // KASUS 2: Role level Kecamatan (misal: pkk_kecamatan)
+                        // Tampilkan input Kecamatan dan jadikan wajib diisi
+                        $('#wrap_kec').show();
+                        $('#label_kec').addClass('required');
+                        $('#id_kec').prop('required', true);
+
+                        // Sembunyikan input Kelurahan karena user tingkat kecamatan tidak terikat kelurahan tertentu
+                        $('#wrap_kel').hide();
+                        // Hapus tanda bintang merah dan matikan aturan wajib diisi pada Kelurahan
+                        $('#label_kel').removeClass('required');
+                        // Kosongkan pilihan Kelurahan agar tersimpan sebagai NULL di database, lalu refresh tampilan Select2
+                        $('#id_kel').prop('required', false).val('').trigger('change.select2');
+
+                    } else if (level === 'kota') {
+                        // KASUS 3: Role level Kota (misal: admin kota / superadmin)
+                        // Sembunyikan kedua input wilayah (Kecamatan & Kelurahan)
+                        $('#wrap_kec, #wrap_kel').hide();
+                        // Hapus tanda bintang merah pada kedua label
+                        $('#label_kec, #label_kel').removeClass('required');
+                        // Matikan wajib diisi, kosongkan nilainya agar tersimpan NULL di database, lalu refresh Select2
+                        $('#id_kec').prop('required', false).val('').trigger('change.select2');
+                        $('#id_kel').prop('required', false).val('').trigger('change.select2');
+
+                    } else {
+                        // KASUS 4: Default saat modal Tambah User baru dibuka (Role belum dipilih / masih kosong)
+                        // Tetap tampilkan Kecamatan & Kelurahan beserta bintang merahnya sebagai tampilan awal
+                        $('#wrap_kec, #wrap_kel').show();
+                        $('#label_kec, #label_kel').addClass('required');
+                        $('#id_kec, #id_kel').prop('required', true);
+                    }
+                }
 
         $(document).ready(function() {
 
@@ -393,6 +445,9 @@
 
             // === kecamatan berubah -> load kelurahan ===
             // === kecamatan berubah -> load kelurahan ===
+            $('#role_id').on('change', function() {
+                aturWilayahByRole();
+            });
             $('#id_kec').on('change', function() {
                 muatKelurahan($(this).val());
             });
@@ -418,8 +473,10 @@
                         $('#form_user input[name=name]').val(response.name);
                         $('#form_user input[name=username]').val(response.username);
                         $('#form_user input[name=email]').val(response.email);
-                        $('#form_user select[name=role_id]').val(response.role_id).trigger('change');
                         $('#form_user input[name=password]').val('');
+
+                        $('#form_user select[name=role_id]').val(response.role_id);
+                        aturWilayahByRole();
 
                         $('#id_kec').val(response.id_kec).trigger('change.select2');
 

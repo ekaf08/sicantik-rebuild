@@ -110,25 +110,28 @@ class UserController extends Controller
      */
     public function store(Request $request)
     {
+        $role = Role::find($request->role_id);
+        $level = $role ? $role->level_wilayah : null;
+
         $request->validate([
             'name' => 'required|string|max:255',
             'username' => ['required', 'string', 'max:255', Rule::unique('users', 'username')],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
-            // Password minimal 8 karakter, harus ada huruf besar, huruf kecil, angka, dan simbol
             'password' => [
                 'required', 
                 'string', 
                 'min:8', 
-                'regex:/[a-z]/',    // harus ada huruf kecil
-                'regex:/[A-Z]/',   // harus ada huruf besar
-                'regex:/[0-9]/',    // harus ada angka
-                'regex:/[@$!%*#?&]/', // harus ada simbol
+                'regex:/[a-z]/',
+                'regex:/[A-Z]/',
+                'regex:/[0-9]/',
+                'regex:/[@$!%*#?&]/',
             ],
-            'id_kec' => 'required|exists:m_kecamatan,id_kec',
-            'id_kel' => 'nullable|exists:m_kelurahan,id_kel',
             'role_id' => 'required|exists:roles,id',
+            'id_kec' => $level === 'kota' ? 'nullable' : 'required|exists:m_kecamatan,id_kec',
+            'id_kel' => $level === 'kelurahan' ? 'required|exists:m_kelurahan,id_kel' : 'nullable',
         ], [
-            'password.regex' => 'Password harus mengandung setidaknya satu huruf besar, satu huruf kecil, satu angka, dan satu simbol karakter khusus.'
+            'password.regex' => 'Password harus mengandung setidaknya satu huruf besar, satu huruf kecil, satu angka, dan satu simbol karakter khusus.',
+            'id_kel.required' => 'Kelurahan wajib dipilih untuk role level Kelurahan.',
         ]);
 
         User::create([
@@ -136,8 +139,8 @@ class UserController extends Controller
             'username' => $request->username,
             'email' => $request->email,
             'password' => bcrypt($request->password),
-            'id_kec' => $request->filled('id_kec') ? $request->id_kec : null,
-            'id_kel' => $request->filled('id_kel') ? $request->id_kel : null,
+            'id_kec' => $level === 'kota' ? null : ($request->filled('id_kec') ? $request->id_kec : null),
+            'id_kel' => $level === 'kelurahan' ? ($request->filled('id_kel') ? $request->id_kel : null) : null,
             'role_id' => $request->role_id,
         ]);
 
@@ -267,6 +270,8 @@ class UserController extends Controller
             return response()->json(['message' => 'ID tidak valid'], 400);
         }
         $user = User::findOrFail($realId);
+        $role = Role::find($request->role_id);
+        $level = $role ? $role->level_wilayah : null;
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -281,19 +286,20 @@ class UserController extends Controller
                 'regex:/[0-9]/', 
                 'regex:/[@$!%*#?&]/'
             ],
-            'id_kec' => 'required|exists:m_kecamatan,id_kec',
-            'id_kel' => 'nullable|exists:m_kelurahan,id_kel',
             'role_id' => 'required|exists:roles,id',
+            'id_kec' => $level === 'kota' ? 'nullable' : 'required|exists:m_kecamatan,id_kec',
+            'id_kel' => $level === 'kelurahan' ? 'required|exists:m_kelurahan,id_kel' : 'nullable',
         ], [
-            'password.regex' => 'Password harus mengandung setidaknya satu huruf besar, satu huruf kecil, satu angka, dan satu simbol karakter khusus.'
+            'password.regex' => 'Password harus mengandung setidaknya satu huruf besar, satu huruf kecil, satu angka, dan satu simbol karakter khusus.',
+            'id_kel.required' => 'Kelurahan wajib dipilih untuk role level Kelurahan.',
         ]);
 
         $data = [
             'name' => $request->name,
             'username' => $request->username,
             'email' => $request->email,
-            'id_kec' => $request->filled('id_kec') ? $request->id_kec : null,
-            'id_kel' => $request->filled('id_kel') ? $request->id_kel : null,
+            'id_kec' => $level === 'kota' ? null : ($request->filled('id_kec') ? $request->id_kec : null),
+            'id_kel' => $level === 'kelurahan' ? ($request->filled('id_kel') ? $request->id_kel : null) : null,
             'role_id' => $request->role_id,
         ];
 
