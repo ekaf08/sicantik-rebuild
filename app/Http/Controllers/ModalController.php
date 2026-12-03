@@ -75,6 +75,29 @@ class ModalController extends Controller
                              AND periode = :periode
                              AND deleted_at IS NULL
                            ORDER BY nama ASC";
+            } elseif ($isTp && $p->tb_dashboard === 'data_umum_2026') {
+                $jk = str_ends_with($p->alias, '_p') ? 'P' : 'L';
+                $sql = preg_replace(
+                    '/\(\s*:kel\s*=\s*0\s+OR\s+id_kel\s*=\s*:kel\s*\)|id_kel\s*=\s*:kel/i',
+                    'id_kel IS NULL',
+                    $sql
+                );
+                if (!preg_match('/id_kel\s+IS\s+NULL/i', $sql)) {
+                    $sql = preg_replace(
+                        '/WHERE\s+/i',
+                        'WHERE id_kel IS NULL AND ',
+                        $sql,
+                        1
+                    );
+                }
+                if (preg_match('/\bjenis_kelamin\b/i', $sql) && !preg_match('/jenis_kelamin\s*=/i', $sql)) {
+                    $sql = preg_replace(
+                        '/WHERE\s+/i',
+                        "WHERE jenis_kelamin = '$jk' AND ",
+                        $sql,
+                        1
+                    );
+                }
             } else {
                 abort_if($kel && !preg_match('/:kel\b/', $sql), 422, 'Detail tingkat kelurahan belum tersedia');
             }
@@ -159,9 +182,13 @@ class ModalController extends Controller
         $isKecamatan = $user && !empty($user->id_kec) && empty($user->id_kel) && (int) $user->id_kec !== 32;
 
         $kelSesuai = $isKelurahan && !$isTp && $kel > 0 && (int) $user->id_kel === $kel;
-        $tpKecSesuai = $isKecamatan && $isTp && $kec > 0 && (int) $user->id_kec === $kec
+
+        $tpKecPokja2 = $isKecamatan && $isTp && $kec > 0 && (int) $user->id_kec === $kec
             && $p->tb_dashboard === 'd_pokja_2_2026'
             && in_array($p->alias, ['kader_koperasi', 'kader_keterampilan'], true);
+
+        $tpKecDataUmum = (($isKecamatan && $isTp && $kec > 0 && (int) $user->id_kec === $kec) || (Access::isSuperUser() && $isTp))
+            && $p->tb_dashboard === 'data_umum_2026';
 
         $bolehTambah = Access::isSuperUser()
             || Access::can('/data-umum', 'create')
@@ -179,21 +206,28 @@ class ModalController extends Controller
             || Access::can('/pokja-3', 'delete')
             || $p->tb_dashboard === 'data_umum_2026';
 
-        // Angka agregat non-kader boleh diedit hanya di tingkat kelurahan
         $bisaInput = isset(self::URL_AGREGAT[$p->tb_dashboard])
             && (int) $jenis === 1
-            && !(bool) $p->is_disable
-            && ($kelSesuai || (in_array($p->tb_dashboard, ['data_umum_2026', 'd_pokja_2_2026'], true) && $kel > 0 && $bolehUbah));
+            && !$isTp
+            && (
+                (!(bool) $p->is_disable && (
+                    $kelSesuai
+                    || (!$isKecamatan && !$isKelurahan && in_array($p->tb_dashboard, ['data_umum_2026', 'd_pokja_2_2026'], true) && $kel > 0 && $bolehUbah)
+                ))
+            );
 
-        // Akun Kelurahan hanya bisa kelola kelurahannya sendiri; Akun Kecamatan HANYA bisa kelola TP PKK KECAMATAN miliknya
-        $bisaTambah = $tpKecSesuai
-            || ($kelSesuai && ($kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
+        // Akun Kelurahan hanya kelurahannya; Akun Kecamatan HANYA baris TP PKK KECAMATAN miliknya
+        $bisaTambah = $tpKecPokja2
+            || ($tpKecDataUmum && $kaderDataUmum)
+            || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehTambah);
-        $bisaEdit   = $tpKecSesuai
-            || ($kelSesuai && ($kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
+        $bisaEdit   = $tpKecPokja2
+            || ($tpKecDataUmum && $kaderDataUmum)
+            || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehUbah);
-        $bisaHapus  = $tpKecSesuai
-            || ($kelSesuai && ($kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
+        $bisaHapus  = $tpKecPokja2
+            || ($tpKecDataUmum && $kaderDataUmum)
+            || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehHapus);
 
         $urlAgregat = match ($p->tb_dashboard) {
@@ -255,6 +289,14 @@ class ModalController extends Controller
                 "SELECT * FROM $t d
                   WHERE d.id_kec = :kec AND d.id_kel IS NULL AND d.periode = :periode",
                 0,
+            ];
+        }
+
+        if ($isTp && $tabel === 'data_umum_2026') {
+            return [
+                "SELECT COALESCE(SUM(d.$c), 0) AS nilai FROM $t d
+                  WHERE d.id_kec = :kec AND d.id_kel IS NULL AND d.periode = :periode",
+                1,
             ];
         }
 

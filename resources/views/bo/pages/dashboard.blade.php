@@ -245,8 +245,6 @@
 @push('js')
   <script src="{{ asset('assets/js/custom/pages/dashboard-pkk/index.js') }}"></script>
 <script>
-
-
 const modal     = new bootstrap.Modal(document.getElementById('modalDinamis'));
 const modalForm = new bootstrap.Modal(document.getElementById('modalFormDinamis'));
 const CSRF      = '{{ csrf_token() }}';
@@ -265,7 +263,6 @@ function rapikanBarisDashboard() {
 
     if (teks.includes('TP PKK KECAMATAN')) {
       tr.classList.add('baris-tp-kec');
-      // Kosongkan kolom No (kolom pertama) jika berisi angka urut
       const tdNo = tr.querySelector('td:first-child');
       if (tdNo && /^\d+$/.test(tdNo.textContent.trim())) {
         tdNo.textContent = '';
@@ -279,7 +276,6 @@ function rapikanBarisDashboard() {
 }
 
 document.addEventListener('DOMContentLoaded', rapikanBarisDashboard);
-// Jalankan ulang saat DataTables selesai render atau saat pindah tab
 $(document).on('draw.dt', rapikanBarisDashboard);
 document.querySelectorAll('a[data-bs-toggle="tab"]').forEach(tab => {
   tab.addEventListener('shown.bs.tab', rapikanBarisDashboard);
@@ -615,7 +611,6 @@ function formPokja1(data = null) {
     return `<div ${opt.wrapId ? `id="${opt.wrapId}"` : ''} class="col-${col} ${opt.hidden ? 'd-none' : ''}"><label ${opt.labelId ? `id="${opt.labelId}"` : ''} class="form-label fw-semibold">${label}${req ? ' <span class="text-danger">*</span>' : ''}</label>${input}</div>`;
   }).join('');
 
-  // Toggle label NIK/Nama Pendamping & tampilkan Hubungan Keluarga saat pilih "Lainnya"
   const selPendamping = form.querySelector('[name="jenis_pendamping"]');
   if (selPendamping) {
     selPendamping.addEventListener('change', () => {
@@ -646,7 +641,6 @@ function formPokja1(data = null) {
     });
   }
 
-  // Tombol Cari NIK pada form Peserta Lotus
   const btnCariNikPj1 = document.getElementById('btnCariNikPj1');
   if (btnCariNikPj1) {
     btnCariNikPj1.onclick = () => {
@@ -739,7 +733,7 @@ function tampilkan(hasil) {
 
   if (hasil.tampilan === 'angka') {
     const nilai = hasil.rows[0]?.nilai ?? 0;
-    if (+ctx.kel > 0 && hasil.bisa_input) {
+    if ((+ctx.kel > 0 || +ctx.isTp === 1) && hasil.bisa_input) {
       isi.innerHTML = `
         <div class="input-group">
           <input type="number" min="0" step="1" id="inputAgregat" class="form-control" value="${esc(nilai)}">
@@ -747,7 +741,10 @@ function tampilkan(hasil) {
         </div>`;
       document.getElementById('btnSimpanAgregat').onclick = () => {
         kirim(hasil.url_agregat || '/pokja-3/agregat', 'POST', {
-          id_pertanyaan: ctx.id, id_kec: +ctx.kec, id_kel: +ctx.kel,
+          id_pertanyaan: ctx.id,
+          id_kec: +ctx.kec,
+          id_kel: +ctx.kel,
+          is_tp: +ctx.isTp || 0,
           nilai: document.getElementById('inputAgregat').value,
         }).then(() => { berubah = true; modal.hide(); })
           .catch(err => notif(err.message, 'error'));
@@ -913,9 +910,9 @@ function formTambahKader(data = null, hasil = null) {
         <label class="form-label fw-semibold">NIK <span class="text-danger">*</span></label>
         <div class="input-group">
           <input id="fNik" class="form-control form-control-solid" maxlength="16" inputmode="numeric" placeholder="16 digit NIK">
-        <button type="button" class="btn btn-success" id="btnCariNik">
+          <button type="button" class="btn btn-success" id="btnCariNik">
             <i class="bx bx-search"></i> Cari
-        </button>
+          </button>
         </div>
       </div>
       <div class="col-md-6">
@@ -937,7 +934,7 @@ function formTambahKader(data = null, hasil = null) {
       <div class="col-md-3">
         <label class="form-label fw-semibold">Jabatan <span class="text-danger">*</span></label>
         <select id="fJabatan" class="form-select form-select-solid">
-            <option value="" selected>-- PILIH JABATAN--</option>
+          <option value="" selected>-- PILIH JABATAN--</option>
           <option>Ketua</option>
           <option>Wakil Ketua</option>
           <option>Sekretaris</option>
@@ -971,7 +968,13 @@ function formTambahKader(data = null, hasil = null) {
     const baseUrl = isDataUmum ? '/data-umum/detail' : '/pokja-3/kader';
     const req = data
       ? kirim(`${baseUrl}/${data.id}`, 'PUT', isiForm)
-      : kirim(baseUrl, 'POST', { id_pertanyaan: ctx.id, id_kec: +ctx.kec, id_kel: +ctx.kel, ...isiForm });
+      : kirim(baseUrl, 'POST', {
+          id_pertanyaan: ctx.id,
+          id_kec: +ctx.kec,
+          id_kel: +ctx.kel,
+          is_tp: +ctx.isTp || 0,
+          ...isiForm,
+        });
 
     return req.then(() => {
       berubah = true;

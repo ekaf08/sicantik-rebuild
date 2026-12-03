@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Bo\Pokja3Controller;
+use App\Support\Access;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Support\Pokja1;
@@ -53,9 +54,10 @@ class DataUmumController extends Controller
             }
         }
 
-        // Kader
+        // Kader (khusus kelurahan)
         $kader = DB::table('d_kader_2026')
             ->where('id_kec', $idKec)->where('periode', 2026)->whereNull('deleted_at')
+            ->whereNotNull('id_kel')
             ->selectRaw('id_kel, jenis_kader, jenis_kelamin, COUNT(*) AS total')
             ->groupBy('id_kel', 'jenis_kader', 'jenis_kelamin')
             ->get();
@@ -99,6 +101,30 @@ class DataUmumController extends Controller
             }
             $data[$idKel]->rw = $total;
         }
+
+        // === BARIS TAMBAHAN: TP PKK KECAMATAN Data Umum ===
+        $tpDataUmum = DB::table('data_umum_2026')
+            ->where('id_kec', $idKec)
+            ->whereNull('id_kel')
+            ->where('periode', 2026)
+            ->first() ?? (object) ['id_kec' => $idKec, 'id_kel' => null];
+
+        $kaderTpKec = DB::table('d_kader_2026')
+            ->where('id_kec', $idKec)
+            ->whereNull('id_kel')
+            ->where('periode', 2026)
+            ->whereNull('deleted_at')
+            ->whereIn('jenis_kader', ['anggota_tp_pkk', 'umum'])
+            ->selectRaw('jenis_kader, jenis_kelamin, COUNT(*) AS total')
+            ->groupBy('jenis_kader', 'jenis_kelamin')
+            ->get();
+
+        foreach ($kaderTpKec as $r) {
+            $alias = $r->jenis_kader . '_' . strtolower($r->jenis_kelamin);
+            $tpDataUmum->$alias = $r->total;
+        }
+
+        $data['tp_pkk'] = $tpDataUmum;
 
         // ===== Pokja 2 =====
         $dataPokja2 = collect();
@@ -246,19 +272,32 @@ class DataUmumController extends Controller
             'kolomPokja3' => $pokja3['kolomPokja3'],
             'dataPokja3'  => $pokja3['dataPokja3'],
             'kolomPokja4' => $this->kolom('d_pokja_4_2026'),
-            'dataPokja4' => Pokja4Controller::getRekapData(2026, (int) $idKec),
+            'dataPokja4'  => Pokja4Controller::getRekapData(2026, (int) $idKec),
         ]);
     }
 
-public function updateAgregat(Request $request)
+    public function updateAgregat(Request $request)
     {
+        $isTp = (int) $request->input('is_tp', 0) === 1;
+
         $request->validate([
             'id_pertanyaan' => 'required|integer',
             'id_kec'        => 'required|integer',
-            'id_kel'        => 'required|integer|min:1',
+            'id_kel'        => $isTp ? 'nullable|integer|min:0' : 'required|integer|min:1',
             'nilai'         => 'required|numeric|min:0',
             'periode'       => 'nullable|integer',
         ]);
+
+        $user        = $request->user();
+        $isKecamatan = $user && !empty($user->id_kec) && empty($user->id_kel) && (int) $user->id_kec !== 32;
+
+        if ($isTp) {
+            abort_unless(
+                Access::isSuperUser() || ($isKecamatan && (int) $user->id_kec === (int) $request->id_kec),
+                403,
+                'Hanya akun kecamatan terkait yang dapat mengubah data TP PKK Kecamatan.'
+            );
+        }
 
         $pertanyaan = DB::table('m_pertanyaan_dashboard_2026')
             ->where('id', $request->id_pertanyaan)
@@ -270,20 +309,24 @@ public function updateAgregat(Request $request)
 
         $kolom   = $pertanyaan->alias;
         $periode = (int) $request->input('periode', 2026);
-        $kunci   = [
-            'id_kec'  => (int) $request->id_kec,
-            'id_kel'  => (int) $request->id_kel,
-            'periode' => $periode,
-        ];
+        $idKec   = (int) $request->id_kec;
+        $idKel   = $isTp ? null : (int) $request->id_kel;
 
-        if (DB::table('data_umum_2026')->where($kunci)->exists()) {
-            DB::table('data_umum_2026')->where($kunci)->update([
+        $q = DB::table('data_umum_2026')
+            ->where('id_kec', $idKec)
+            ->where('periode', $periode)
+            ->when($isTp, fn ($q) => $q->whereNull('id_kel'), fn ($q) => $q->where('id_kel', $idKel));
+
+        if ($q->exists()) {
+            $q->update([
                 $kolom       => (int) $request->nilai,
                 'updated_at' => now(),
             ]);
         } else {
             DB::table('data_umum_2026')->insert([
-                ...$kunci,
+                'id_kec'     => $idKec,
+                'id_kel'     => $idKel,
+                'periode'    => $periode,
                 $kolom       => (int) $request->nilai,
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -327,10 +370,22 @@ public function updateAgregat(Request $request)
         }
 
         // Kader Data Umum (anggota_tp_pkk_l/p, umum_l/p)
+        $isTp        = (int) $request->input('is_tp', 0) === 1;
+        $user        = $request->user();
+        $isKecamatan = $user && !empty($user->id_kec) && empty($user->id_kel) && (int) $user->id_kec !== 32;
+
+        if ($isTp) {
+            abort_unless(
+                Access::isSuperUser() || ($isKecamatan && (int) $user->id_kec === (int) $request->id_kec),
+                403,
+                'Hanya akun kecamatan terkait yang dapat menambah kader TP PKK Kecamatan.'
+            );
+        }
+
         $jenisKader = preg_replace('/_[lp]$/', '', $pertanyaan->alias);
         $data = $request->validate([
             'id_kec'        => 'required|integer',
-            'id_kel'        => 'required|integer|min:1',
+            'id_kel'        => $isTp ? 'nullable|integer|min:0' : 'required|integer|min:1',
             'nik'           => 'required|digits:16',
             'no_kk'         => 'nullable|digits:16',
             'nama'          => 'required|string|max:255',
@@ -341,6 +396,8 @@ public function updateAgregat(Request $request)
             'rw'            => 'nullable|string|max:5',
             'alamat'        => 'nullable|string',
         ]);
+
+        $data['id_kel'] = $isTp ? null : (int) $data['id_kel'];
 
         DB::table('d_kader_2026')->insert([
             ...$data,

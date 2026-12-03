@@ -79,7 +79,6 @@
         </thead>
         <!--end::Table head-->
         <!--begin::Table body-->
-        <!--begin::Table body-->
         <tbody>
             @foreach ($baris as $i => $b)
                 @php
@@ -112,8 +111,48 @@
                     <td>{{ $data[$id]->keterangan ?? 0 }}</td>
                 </tr>
             @endforeach
+
+            {{-- BARIS TAMBAHAN: TP PKK KECAMATAN --}}
+            @if (($level ?? 'kecamatan') === 'kelurahan' && !empty($data['tp_pkk']))
+                @php
+                    $tpRow        = $data['tp_pkk'];
+                    $kolomAktifTp = [
+                        'anggota_tp_pkk_l', 'anggota_tp_pkk_p',
+                        'umum_l', 'umum_p',
+                        'honorer_l', 'honorer_p',
+                        'bantuan_l', 'bantuan_p',
+                    ];
+                @endphp
+                <tr class="fw-bold baris-tp-kec">
+                    <td></td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KECAMATAN</td>
+
+                    @foreach ($kolom as $idx => $k)
+                        @php
+                            $noKolom  = $idx + 3;
+                            $bolehIsi = in_array($noKolom, [14, 15, 16, 17, 20, 21, 22, 23], true)
+                                || in_array($k->alias, $kolomAktifTp, true);
+                        @endphp
+
+                        @if ($bolehIsi)
+                            <td class="agregat-trigger fw-bold"
+                                data-id="{{ $k->id }}"
+                                data-kec-id="{{ $kec->id_kec }}"
+                                data-kec-nama="TP PKK KECAMATAN"
+                                data-kel-id="0"
+                                data-is-tp="1">
+                                {{ number_format($tpRow->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td class="bg-light"></td>
+                        @endif
+                    @endforeach
+
+                    <td>{{ $tpRow->keterangan ?? '' }}</td>
+                </tr>
+            @endif
+            
         </tbody>
-        <!--end::Table body-->
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
         <tfoot>
@@ -141,4 +180,3 @@
     </div>
 </div>
 <!--end::Petunjuk Pengisian-->
-

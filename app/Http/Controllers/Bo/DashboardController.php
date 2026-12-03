@@ -420,6 +420,7 @@ class DashboardController extends Controller
 
         $kader = DB::table('d_kader_2026')
             ->where('id_kec', $idKec)->where('periode', 2026)->whereNull('deleted_at')
+            ->whereNotNull('id_kel')
             ->tap($filterKel)
             ->selectRaw('id_kel, jenis_kader, jenis_kelamin, COUNT(*) AS total')
             ->groupBy('id_kel', 'jenis_kader', 'jenis_kelamin')
@@ -463,6 +464,32 @@ class DashboardController extends Controller
                 $data[$kelId] = (object) ['id_kel' => $kelId];
             }
             $data[$kelId]->rw = $total;
+        }
+
+        // === BARIS TAMBAHAN: TP PKK KECAMATAN Data Umum (hanya jika bukan login akun Kelurahan) ===
+        if ($idKel === null) {
+            $tpDataUmum = DB::table('data_umum_2026')
+                ->where('id_kec', $idKec)
+                ->whereNull('id_kel')
+                ->where('periode', 2026)
+                ->first() ?? (object) ['id_kec' => $idKec, 'id_kel' => null];
+
+            $kaderTpKec = DB::table('d_kader_2026')
+                ->where('id_kec', $idKec)
+                ->whereNull('id_kel')
+                ->where('periode', 2026)
+                ->whereNull('deleted_at')
+                ->whereIn('jenis_kader', ['anggota_tp_pkk', 'umum'])
+                ->selectRaw('jenis_kader, jenis_kelamin, COUNT(*) AS total')
+                ->groupBy('jenis_kader', 'jenis_kelamin')
+                ->get();
+
+            foreach ($kaderTpKec as $r) {
+                $alias = $r->jenis_kader . '_' . strtolower($r->jenis_kelamin);
+                $tpDataUmum->$alias = $r->total;
+            }
+
+            $data['tp_pkk'] = $tpDataUmum;
         }
 
         // Pokja 2 per kelurahan
@@ -580,7 +607,7 @@ class DashboardController extends Controller
             $dataPokja2[$kelId]->bkb_kelp_simulasi = $simulasi;
         }
 
-       $tabelBelajar = [
+        $tabelBelajar = [
             'paket_a_klp'   => 'm_detail_kelompok_belajar_a',
             'paket_b_klp'   => 'm_detail_kelompok_belajar_b',
             'paket_c_klp'   => 'm_detail_kelompok_belajar_c',
@@ -736,7 +763,7 @@ class DashboardController extends Controller
             ->get();
     }
 
-    // Jumlahkan baris kelurahan per kecamatan
+    // Jumlahkan baris kelurahan + TP PKK Kecamatan per kecamatan
     private function sumPerKecamatan(string $tabel, $kolom)
     {
         if ($kolom->isEmpty()) {
@@ -750,7 +777,6 @@ class DashboardController extends Controller
         return DB::table($tabel)
             ->selectRaw("id_kec, $sum")
             ->where('periode', 2026)
-            ->whereNotNull('id_kel')
             ->groupBy('id_kec')
             ->get()
             ->keyBy('id_kec');
