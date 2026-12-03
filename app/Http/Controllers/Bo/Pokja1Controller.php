@@ -24,11 +24,57 @@ class Pokja1Controller extends Controller
         ];
     }
 
+    /**
+     * Aturan TAMBAH data:
+     * - Kota: tidak bisa
+     * - Kecamatan: hanya bisa tambah di baris TP PKK Kecamatan (id_kel === 'tp_pkk')
+     * - Kelurahan: hanya bisa tambah di kelurahannya sendiri
+     */
+    private function bolehTambahWilayah($role, $idKec, $idKel): bool
+    {
+        if ($role->is_kota) {
+            return false;
+        }
+
+        if ($role->is_kec) {
+            return (int) $role->user->id_kec === (int) $idKec && $idKel === 'tp_pkk';
+        }
+
+        if ($role->is_kel) {
+            return is_numeric($idKel) && (int) $idKel > 0 && (int) $role->user->id_kel === (int) $idKel;
+        }
+
+        return false;
+    }
+
+    /**
+     * Aturan EDIT & HAPUS data:
+     * - Kota: tidak bisa
+     * - Kecamatan: bisa edit & hapus baris TP PKK Kecamatan MAUPUN baris Kelurahan di kecamatannya
+     * - Kelurahan: hanya bisa edit & hapus di kelurahannya sendiri
+     */
+    private function bolehEditHapusWilayah($role, $idKec, $idKel): bool
+    {
+        if ($role->is_kota) {
+            return false;
+        }
+
+        if ($role->is_kec) {
+            return (int) $role->user->id_kec === (int) $idKec;
+        }
+
+        if ($role->is_kel) {
+            return is_numeric($idKel) && (int) $idKel > 0 && (int) $role->user->id_kel === (int) $idKel;
+        }
+
+        return false;
+    }
+
     public function detail(Request $request)
     {
         $role      = $this->getUserRole();
-        $flagKolom = $request->flag_kolom; // kisah, krisan, kilas, kiat, kisak, pkbn, atau kader
-        $tipe      = $request->tipe;       // volume, peserta, atau kader
+        $flagKolom = $request->flag_kolom;
+        $tipe      = $request->tipe;
         $idKec     = $request->kec;
         $idKel     = $request->kel;
         $tahun     = $request->tahun ?? 2026;
@@ -42,7 +88,9 @@ class Pokja1Controller extends Controller
         if ($tipe === 'kader') {
             $q = DB::table('kader_pokja_1_2026 as k')
                 ->whereNull('k.deleted_at')
-                ->where('k.periode', $tahun)
+                ->where(function ($sub) use ($tahun) {
+                    $sub->where('k.periode', $tahun)->orWhereNull('k.periode')->orWhere('k.periode', '');
+                })
                 ->whereNotNull('k.nik')
                 ->whereNotNull('k.jenis_kelamin')
                 ->where('k.id_kec', $idKec);
@@ -50,7 +98,9 @@ class Pokja1Controller extends Controller
             if (!empty($idKel) && is_numeric($idKel) && (int) $idKel > 0) {
                 $q->where('k.id_kel', (int) $idKel);
             } elseif ($idKel === 'tp_pkk') {
-                $q->whereNull('k.id_kel');
+                $q->where(function ($sub) {
+                    $sub->whereNull('k.id_kel')->orWhere('k.id_kel', 0);
+                });
             }
 
             $rows = $q->select(
@@ -80,13 +130,25 @@ class Pokja1Controller extends Controller
         elseif ($flagKolom === 'kisak' && $tipe === 'volume') {
             $q = DB::table('kisak_pokja1')
                 ->whereNull('deleted_at')
-                ->whereYear('tgl_kegiatan', $tahun)
-                ->where('id_kec', $idKec);
+                ->where(function ($sub) use ($tahun) {
+                    $sub->whereYear('tgl_kegiatan', $tahun)->orWhereNull('tgl_kegiatan');
+                })
+                ->where(function ($sub) use ($idKec, $namaKec) {
+                    $sub->where('id_kec', $idKec)
+                        ->orWhere(function ($sub2) use ($namaKec) {
+                            $sub2->where(function ($w) {
+                                    $w->whereNull('id_kec')->orWhere('id_kec', 0);
+                                 })
+                                 ->whereRaw('UPPER(TRIM(nama_kec)) = ?', [strtoupper(trim($namaKec))]);
+                        });
+                });
 
             if (!empty($idKel) && is_numeric($idKel) && (int) $idKel > 0) {
                 $q->where('id_kel', (int) $idKel);
             } elseif ($idKel === 'tp_pkk') {
-                $q->whereNull('id_kel');
+                $q->where(function ($sub) {
+                    $sub->whereNull('id_kel')->orWhere('id_kel', 0);
+                });
             }
 
             $rows = $q->select(
@@ -105,14 +167,26 @@ class Pokja1Controller extends Controller
         elseif ($tipe === 'volume') {
             $q = DB::table('m_lotus')
                 ->whereNull('deleted_at')
-                ->where('tahun', $tahun)
-                ->where('flag_kolom', $flagKolom)
-                ->where('id_kec', $idKec);
+                ->where(function ($sub) use ($tahun) {
+                    $sub->where('tahun', $tahun)->orWhereNull('tahun')->orWhere('tahun', '');
+                })
+                ->whereRaw('LOWER(TRIM(flag_kolom)) = ?', [strtolower(trim($flagKolom))])
+                ->where(function ($sub) use ($idKec, $namaKec) {
+                    $sub->where('id_kec', $idKec)
+                        ->orWhere(function ($sub2) use ($namaKec) {
+                            $sub2->where(function ($w) {
+                                    $w->whereNull('id_kec')->orWhere('id_kec', 0);
+                                 })
+                                 ->whereRaw('UPPER(TRIM(nama_kec)) = ?', [strtoupper(trim($namaKec))]);
+                        });
+                });
 
-            if (!empty($idKel) && (int) $idKel > 0) {
-                $q->where('id_kel', $idKel);
+            if (!empty($idKel) && is_numeric($idKel) && (int) $idKel > 0) {
+                $q->where('id_kel', (int) $idKel);
             } elseif ($idKel === 'tp_pkk') {
-                $q->whereNull('id_kel');
+                $q->where(function ($sub) {
+                    $sub->whereNull('id_kel')->orWhere('id_kel', 0);
+                });
             }
 
             $rows = $q->select(
@@ -128,7 +202,7 @@ class Pokja1Controller extends Controller
             $kolom = ['id', 'nama', 'alamat', 'kecamatan', 'kelurahan', 'rw', 'tahap'];
             $judul = strtoupper("{$flagKolom} {$tipe}");
         }
-        // 3A. JUMLAH KISAK (tabel tarikan ibu_hamil_resiko - read only)
+
         // 3A. JUMLAH KISAK (tabel tarikan ibu_hamil_resiko - read only)
         elseif ($flagKolom === 'kisak' && $tipe === 'peserta') {
             $q = DB::table('ibu_hamil_resiko')
@@ -162,18 +236,31 @@ class Pokja1Controller extends Controller
             $kolom = ['id', 'nik', 'nama', 'tanggal_lahir', 'resiko', 'tanggal_perkiraan', 'alamat', 'kelurahan', 'kecamatan'];
             $judul = 'DETAIL BUMIL RESTI';
         }
+
         // 3B. PESERTA (tabel peserta_lotus)
         else {
             $q = DB::table('peserta_lotus')
                 ->whereNull('deleted_at')
-                ->where('tahun', $tahun)
-                ->where('flag_kolom', $flagKolom)
-                ->where('id_kec', $idKec);
+                ->where(function ($sub) use ($tahun) {
+                    $sub->where('tahun', $tahun)->orWhereNull('tahun')->orWhere('tahun', '');
+                })
+                ->whereRaw('LOWER(TRIM(flag_kolom)) = ?', [strtolower(trim($flagKolom))])
+                ->where(function ($sub) use ($idKec, $namaKec) {
+                    $sub->where('id_kec', $idKec)
+                        ->orWhere(function ($sub2) use ($namaKec) {
+                            $sub2->where(function ($w) {
+                                    $w->whereNull('id_kec')->orWhere('id_kec', 0);
+                                 })
+                                 ->whereRaw('UPPER(TRIM(nama_kec)) = ?', [strtoupper(trim($namaKec))]);
+                        });
+                });
 
-            if (!empty($idKel) && (int) $idKel > 0) {
-                $q->where('id_kel', $idKel);
+            if (!empty($idKel) && is_numeric($idKel) && (int) $idKel > 0) {
+                $q->where('id_kel', (int) $idKel);
             } elseif ($idKel === 'tp_pkk') {
-                $q->whereNull('id_kel');
+                $q->where(function ($sub) {
+                    $sub->whereNull('id_kel')->orWhere('id_kel', 0);
+                });
             }
 
             $rows = $q->select(
@@ -208,17 +295,18 @@ class Pokja1Controller extends Controller
             $judul = strtoupper("{$flagKolom} {$tipe}");
         }
 
-        $isTarikan = ($flagKolom === 'kisak' && $tipe === 'peserta');
-        $bisaCrud  = !$role->is_kota && !$isTarikan;
+        $isTarikan     = ($flagKolom === 'kisak' && $tipe === 'peserta');
+        $bisaTambah    = !$isTarikan && $this->bolehTambahWilayah($role, $idKec, $idKel);
+        $bisaEditHapus = !$isTarikan && $this->bolehEditHapusWilayah($role, $idKec, $idKel);
 
         return response()->json([
             'judul'       => $judul,
             'tampilan'    => 'tabel',
             'kolom'       => $kolom,
             'rows'        => $rows,
-            'bisa_tambah' => $bisaCrud,
-            'bisa_edit'   => $bisaCrud,
-            'bisa_ubah'   => $bisaCrud,
+            'bisa_tambah' => $bisaTambah,
+            'bisa_edit'   => $bisaEditHapus,
+            'bisa_ubah'   => $bisaEditHapus,
             'is_tarikan'  => $isTarikan,
             'is_kota'     => $role->is_kota,
             'pokja1_meta' => [
@@ -234,7 +322,11 @@ class Pokja1Controller extends Controller
     public function store(Request $request)
     {
         $role = $this->getUserRole();
-        abort_if($role->is_kota, 403, 'Perubahan data hanya bisa dilakukan di akun kecamatan atau kelurahan.');
+        abort_unless(
+            $this->bolehTambahWilayah($role, $request->input('id_kec'), $request->input('id_kel')),
+            403,
+            'Anda hanya dapat menambah data pada wilayah kewenangan Anda.'
+        );
 
         $flagKolom    = $request->input('flag_kolom');
         $tipe         = $request->input('tipe');
@@ -274,8 +366,7 @@ class Pokja1Controller extends Controller
                 'created_at'    => now(),
                 'updated_at'    => now(),
             ]);
-
-        }   elseif ($flagKolom === 'kisak' && $tipe === 'volume') {
+        } elseif ($flagKolom === 'kisak' && $tipe === 'volume') {
             $request->validate([
                 'tanggal'            => 'required|date',
                 'tempat_pelaksanaan' => 'required|string|max:255',
@@ -294,7 +385,7 @@ class Pokja1Controller extends Controller
                 'created_at'    => now(),
                 'updated_at'    => now(),
             ]);
-        }   elseif ($tipe === 'volume') {
+        } elseif ($tipe === 'volume') {
             $request->validate([
                 'nama'   => 'required|string|max:255',
                 'alamat' => 'nullable|string|max:255',
@@ -321,10 +412,12 @@ class Pokja1Controller extends Controller
             ]);
         } else {
             $request->validate([
-                'nik'  => 'required|string|max:20',
-                'nama' => 'required|string|max:255',
+                'nik'   => 'required|string|max:20',
+                'no_kk' => 'required|string|max:20',
+                'nama'  => 'required|string|max:255',
+                'hubungan_keluarga' => 'required|string|max:100',
+                'tahun' => 'required',
             ]);
-
             DB::table('peserta_lotus')->insert([
                 'pertanyaan_id'     => $pertanyaanId,
                 'nik'               => $request->input('nik'),
@@ -344,8 +437,8 @@ class Pokja1Controller extends Controller
                 'tahap'             => $request->input('tahap'),
                 'flag_kolom'        => $flagKolom,
                 'tahun'             => $tahun,
-                'created_at'        => now(),
-                'updated_at'        => now(),
+                'created_at'    => now(),
+                'updated_at'    => now(),
             ]);
         }
 
@@ -354,10 +447,36 @@ class Pokja1Controller extends Controller
 
     public function update(Request $request, $id)
     {
-        $role = $this->getUserRole();
-        abort_if($role->is_kota, 403, 'Perubahan data hanya bisa dilakukan di akun kecamatan atau kelurahan.');
+        $role      = $this->getUserRole();
+        $tipe      = $request->input('tipe');
+        $flagKolom = $request->input('flag_kolom');
 
-        $tipe = $request->input('tipe');
+        $tabel = match (true) {
+            $tipe === 'kader'                            => 'kader_pokja_1_2026',
+            $flagKolom === 'kisak' && $tipe === 'volume' => 'kisak_pokja1',
+            $tipe === 'volume'                           => 'm_lotus',
+            default                                      => 'peserta_lotus',
+        };
+
+        $existing = DB::table($tabel)->where('id', $id)->first();
+        abort_if(!$existing, 404, 'Data tidak ditemukan.');
+
+        $targetIdKec = $existing->id_kec;
+        if (empty($targetIdKec) && !empty($existing->nama_kec)) {
+            $targetIdKec = DB::table('m_kecamatan')
+                ->whereRaw('UPPER(TRIM(nama_kec)) = ?', [strtoupper(trim($existing->nama_kec))])
+                ->value('id_kec');
+        }
+
+        $targetIdKel = (!empty($existing->id_kel) && (int) $existing->id_kel > 0)
+            ? (int) $existing->id_kel
+            : 'tp_pkk';
+
+        abort_unless(
+            $this->bolehEditHapusWilayah($role, $targetIdKec, $targetIdKel),
+            403,
+            'Anda hanya dapat mengubah data pada wilayah kewenangan Anda.'
+        );
 
         if ($tipe === 'kader') {
             $request->validate([
@@ -380,7 +499,7 @@ class Pokja1Controller extends Controller
                 'updated_by'    => Auth::id(),
                 'updated_at'    => now(),
             ]);
-        } elseif ($request->input('flag_kolom') === 'kisak' && $tipe === 'volume') {
+        } elseif ($flagKolom === 'kisak' && $tipe === 'volume') {
             $request->validate([
                 'tanggal'            => 'required|date',
                 'tempat_pelaksanaan' => 'required|string|max:255',
@@ -393,7 +512,6 @@ class Pokja1Controller extends Controller
                 'materi'       => $request->input('judul_materi'),
                 'updated_at'   => now(),
             ]);
-
         } elseif ($tipe === 'volume') {
             $request->validate([
                 'nama' => 'required|string|max:255',
@@ -409,8 +527,11 @@ class Pokja1Controller extends Controller
             ]);
         } else {
             $request->validate([
-                'nik'  => 'required|string|max:20',
-                'nama' => 'required|string|max:255',
+                'nik'   => 'required|string|max:20',
+                'no_kk' => 'required|string|max:20',
+                'nama'  => 'required|string|max:255',
+                'hubungan_keluarga' => 'required|string|max:100',
+                'tahun' => 'required',
             ]);
 
             DB::table('peserta_lotus')->where('id', $id)->update([
@@ -435,18 +556,36 @@ class Pokja1Controller extends Controller
 
     public function destroy(Request $request, $id)
     {
-        $role = $this->getUserRole();
-        abort_if($role->is_kota, 403, 'Perubahan data hanya bisa dilakukan di akun kecamatan atau kelurahan.');
-
+        $role      = $this->getUserRole();
         $tipe      = $request->input('tipe');
         $flagKolom = $request->input('flag_kolom');
 
         $tabel = match (true) {
-            $tipe === 'kader'                              => 'kader_pokja_1_2026',
-            $flagKolom === 'kisak' && $tipe === 'volume'   => 'kisak_pokja1',
-            $tipe === 'volume'                             => 'm_lotus',
-            default                                        => 'peserta_lotus',
+            $tipe === 'kader'                            => 'kader_pokja_1_2026',
+            $flagKolom === 'kisak' && $tipe === 'volume' => 'kisak_pokja1',
+            $tipe === 'volume'                           => 'm_lotus',
+            default                                      => 'peserta_lotus',
         };
+
+        $existing = DB::table($tabel)->where('id', $id)->first();
+        abort_if(!$existing, 404, 'Data tidak ditemukan.');
+
+        $targetIdKec = $existing->id_kec;
+        if (empty($targetIdKec) && !empty($existing->nama_kec)) {
+            $targetIdKec = DB::table('m_kecamatan')
+                ->whereRaw('UPPER(TRIM(nama_kec)) = ?', [strtoupper(trim($existing->nama_kec))])
+                ->value('id_kec');
+        }
+
+        $targetIdKel = (!empty($existing->id_kel) && (int) $existing->id_kel > 0)
+            ? (int) $existing->id_kel
+            : 'tp_pkk';
+
+        abort_unless(
+            $this->bolehEditHapusWilayah($role, $targetIdKec, $targetIdKel),
+            403,
+            'Anda hanya dapat mengubah data pada wilayah kewenangan Anda.'
+        );
 
         $updateData = ['deleted_at' => now()];
         if ($tipe === 'kader') {
