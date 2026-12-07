@@ -218,24 +218,36 @@ class Pokja3Controller extends Controller
         $jenisKader = $pertanyaan->alias;
 
         if ($isTp) {
+            $bolehPokja2 = $pertanyaan->tb_dashboard === 'd_pokja_2_2026'
+                && in_array($jenisKader, ['kader_koperasi', 'kader_keterampilan'], true);
+            $bolehPokja3 = $pertanyaan->tb_dashboard === 'd_pokja_3_2026';
+
             abort_unless(
-                $pertanyaan->tb_dashboard === 'd_pokja_2_2026'
-                    && in_array($jenisKader, ['kader_koperasi', 'kader_keterampilan'], true),
+                $bolehPokja2 || $bolehPokja3,
                 422,
-                'Indikator ini tidak tersedia untuk TP PKK Kecamatan.'
+                'Indikator ini tidak tersedia untuk TP PKK.'
             );
 
-            $kecAda = DB::table('m_kecamatan')
-                ->where('id_kec', $validated['id_kec'])
-                ->whereNull('deleted_at')
-                ->exists();
-            abort_unless($kecAda, 422, 'Kecamatan tidak valid.');
-
-            // Cek hak akses: hanya akun kecamatan bersangkutan (atau superadmin) yang boleh input TP PKK Kecamatan
             $user = Auth::user();
-            if ($user && !empty($user->id_kec) && (int) $user->id_kec !== 32) {
-                abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengisi data TP PKK Kecamatan.');
-                abort_if((int) $user->id_kec !== (int) $validated['id_kec'], 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
+            abort_if(!$user, 401, 'Unauthenticated.');
+            abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengisi data TP PKK Kota/Kecamatan.');
+
+            if ((int) $validated['id_kec'] === 32) {
+                abort_unless(
+                    $bolehPokja3 && (\App\Support\Access::isSuperUser() || (int) ($user->id_kec ?? 0) === 32),
+                    403,
+                    'Anda tidak memiliki hak akses untuk mengisi data TP PKK Kota.'
+                );
+            } else {
+                $kecAda = DB::table('m_kecamatan')
+                    ->where('id_kec', $validated['id_kec'])
+                    ->whereNull('deleted_at')
+                    ->exists();
+                abort_unless($kecAda, 422, 'Kecamatan tidak valid.');
+
+                if (!empty($user->id_kec) && (int) $user->id_kec !== 32) {
+                    abort_if((int) $user->id_kec !== (int) $validated['id_kec'], 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
+                }
             }
         } else {
             abort_unless((int) $validated['id_kel'] > 0 && $this->wilayahValid($validated['id_kec'], $validated['id_kel']), 422, 'Kelurahan tidak sesuai dengan kecamatan.');

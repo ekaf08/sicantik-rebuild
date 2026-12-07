@@ -41,7 +41,7 @@
             </tr>
         </thead>
         <!--end::Table head-->
-     <!--begin::Table body-->
+        <!--begin::Table body-->
         <tbody>
             @foreach ($baris as $i => $b)
                 @php

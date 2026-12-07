@@ -694,14 +694,16 @@ function formPokja1(data = null) {
 }
 
 function muat() {
-  fetch(`/modal/${ctx.id}?kec=${ctx.kec}&kel=${ctx.kel}&is_tp=${ctx.isTp ?? 0}`, { headers: { 'Accept': 'application/json' } })
+  fetch(`/modal/${ctx.id}?kec=${ctx.kec}&kel=${ctx.kel}&is_tp=${ctx.isTp}`, {
+    headers: { 'Accept': 'application/json' }
+  })
     .then(async r => {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.message || `Error ${r.status}`);
       return j;
     })
     .then(tampilkan)
-    .catch(err => notif(err.message, 'error'));
+    .catch(err => alert(err.message));
 }
 
 function kirim(url, method, body) {
@@ -964,17 +966,17 @@ function formTambahKader(data = null, hasil = null) {
       nik: v('fNik'), no_kk: v('fNoKk'), nama: v('fNama'), jenis_kelamin: v('fJk'),
       jabatan: v('fJabatan'), no_hp: v('fHp'), rw: v('fRw'), rt: v('fRt'), alamat: v('fAlamat'),
     };
-    const isDataUmum = hasil?.tb_dashboard === 'data_umum_2026';
-    const baseUrl = isDataUmum ? '/data-umum/detail' : '/pokja-3/kader';
-    const req = data
-      ? kirim(`${baseUrl}/${data.id}`, 'PUT', isiForm)
-      : kirim(baseUrl, 'POST', {
-          id_pertanyaan: ctx.id,
-          id_kec: +ctx.kec,
-          id_kel: +ctx.kel,
-          is_tp: +ctx.isTp || 0,
-          ...isiForm,
-        });
+  const isDataUmum = hasil?.tb_dashboard === 'data_umum_2026';
+  const baseUrl = isDataUmum ? '/data-umum/detail' : '/pokja-3/kader';
+  const req = data
+    ? kirim(`${baseUrl}/${data.id}`, 'PUT', isiForm)
+    : kirim(baseUrl, 'POST', {
+        id_pertanyaan: ctx.id,
+        id_kec: +ctx.kec,
+        id_kel: +ctx.kel,
+        is_tp: +(ctx.isTp ?? 0),
+        ...isiForm,
+      });
 
     return req.then(() => {
       berubah = true;
