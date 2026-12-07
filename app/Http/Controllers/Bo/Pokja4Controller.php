@@ -203,6 +203,29 @@ class Pokja4Controller extends Controller
                 $perKel[$key]->{$r->jenis_kader} = (int) $r->total;
             }
 
+            if ($idKel === null) {
+                $tpKec = $initObj([
+                    'id_kec' => $idKec,
+                    'id_kel' => null,
+                ]);
+
+                $kaderTpKec = DB::table('d_kader_2026')
+                    ->where('id_kec', $idKec)
+                    ->whereNull('id_kel')
+                    ->where('periode', $periode)
+                    ->whereNull('deleted_at')
+                    ->whereIn('jenis_kader', self::KADER_ALIASES)
+                    ->selectRaw('jenis_kader, COUNT(*) AS total')
+                    ->groupBy('jenis_kader')
+                    ->get();
+
+                foreach ($kaderTpKec as $r) {
+                    $tpKec->{$r->jenis_kader} = (int) $r->total;
+                }
+
+                $perKel['tp_pkk'] = $tpKec;
+            }
+
             return $perKel;
         }
 

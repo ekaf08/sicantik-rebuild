@@ -58,7 +58,7 @@
             </tr>
         </thead>
         <!--end::Table head-->
-        <!--begin::Table body-->
+<!--begin::Table body-->
         <tbody>
             @foreach ($baris as $i => $b)
                 @php
@@ -93,7 +93,9 @@
             @php
                 $lv     = $level ?? 'kecamatan';
                 $tpKota = $dataPokja4['tp_pkk'] ?? null;
+                $tpKec4 = $dataPokja4['tp_pkk'] ?? null;
             @endphp
+
             @if ($lv !== 'kelurahan' && $tpKota)
                 <tr>
                     <td>{{ count($baris) + 1 }}</td>
@@ -116,6 +118,29 @@
                     @endforeach
                 </tr>
             @endif
+
+            @if ($lv === 'kelurahan' && $tpKec4)
+                <tr>
+                    <td>{{ count($baris) + 1 }}</td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KECAMATAN</td>
+                    @foreach ($kolomPokja4 as $k)
+                        @if ((bool) $k->is_kader)
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                                @unless ($k->is_disable)
+                                    data-id="{{ $k->id }}"
+                                    data-kec-id="{{ $kec->id_kec }}"
+                                    data-kec-nama="TP PKK KECAMATAN {{ strtoupper($kec->nama_kec) }}"
+                                    data-kel-id="0"
+                                    data-is-tp="1"
+                                @endunless>
+                                {{ number_format($tpKec4->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td>-</td>
+                        @endif
+                    @endforeach
+                </tr>
+            @endif
         </tbody>
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
@@ -123,7 +148,7 @@
             <tr class="fw-bold fs-6 bg-light-success text-dark">
                 <td colspan="2" class="text-center">JUMLAH SELURUHNYA</td>
                 @foreach ($kolomPokja4 as $k)
-                    <td>{{ number_format($dataPokja4->sum($k->alias), 0, ',', '.') }}</td>
+                    <td>{{ number_format($dataPokja4->sum(fn ($r) => (int) ($r->{$k->alias} ?? 0)), 0, ',', '.') }}</td>
                 @endforeach
             </tr>
         </tfoot>

@@ -41,7 +41,7 @@
             </tr>
         </thead>
         <!--end::Table head-->
-        <!--begin::Table body-->
+     <!--begin::Table body-->
         <tbody>
             @foreach ($baris as $i => $b)
                 @php
@@ -76,7 +76,9 @@
             @php
                 $lv     = $level ?? 'kecamatan';
                 $tpKota = $dataPokja3['tp_pkk'] ?? null;
+                $tpKec  = $dataPokja3['tp_pkk'] ?? null;
             @endphp
+
             @if ($lv !== 'kelurahan' && $tpKota)
                 <tr>
                     <td>{{ count($baris) + 1 }}</td>
@@ -99,6 +101,29 @@
                     @endforeach
                 </tr>
             @endif
+
+            @if ($lv === 'kelurahan' && $tpKec)
+                <tr>
+                    <td>{{ count($baris) + 1 }}</td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KECAMATAN</td>
+                    @foreach ($kolomPokja3 as $k)
+                        @if ((bool) $k->is_kader)
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                                @unless ($k->is_disable)
+                                    data-id="{{ $k->id }}"
+                                    data-kec-id="{{ $kec->id_kec }}"
+                                    data-kec-nama="TP PKK KECAMATAN {{ strtoupper($kec->nama_kec) }}"
+                                    data-kel-id="0"
+                                    data-is-tp="1"
+                                @endunless>
+                                {{ number_format($tpKec->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td>-</td>
+                        @endif
+                    @endforeach
+                </tr>
+            @endif
         </tbody>
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
@@ -110,7 +135,6 @@
                 @endforeach
             </tr>
         </tfoot>
-        <!--end::Table foot-->
         <!--end::Table foot-->
     </table>
 </div>

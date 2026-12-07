@@ -67,6 +67,35 @@ class Pokja3Controller extends Controller
         }
 
         if ($idKec !== null) {
+            $tpPkkKec = (object) [
+                'id_kec' => $idKec,
+                'id_kel' => null,
+            ];
+
+            foreach ($aliases as $a) {
+                $tpPkkKec->$a = 0;
+            }
+
+            $cacahKaderKec = DB::table('d_kader_2026')
+                ->where('id_kec', $idKec)
+                ->whereNull('id_kel')
+                ->where('periode', $periode)
+                ->whereNull('deleted_at')
+                ->whereIn('jenis_kader', $kaderAliases)
+                ->selectRaw('jenis_kader, COUNT(*) AS total')
+                ->groupBy('jenis_kader')
+                ->get();
+
+            foreach ($cacahKaderKec as $r) {
+                $tpPkkKec->{$r->jenis_kader} = (int) $r->total;
+            }
+
+            $perKel['tp_pkk'] = $tpPkkKec;
+
+            return ['kolomPokja3' => $kolomPokja3, 'dataPokja3' => $perKel];
+        }
+
+        if ($idKec !== null) {
             return ['kolomPokja3' => $kolomPokja3, 'dataPokja3' => $perKel];
         }
 
