@@ -296,13 +296,41 @@ class Pokja4Controller extends Controller
             ->groupBy('id_kec', 'jenis_kader')
             ->get();
 
-        foreach ($kaderKota as $r) {
-            $kec = (int) $r->id_kec;
-            if (!$perKec->has($kec)) {
-                $perKec[$kec] = $initObj(['id_kec' => $kec]);
+        // === BARIS TAMBAHAN: TP PKK KOTA (id_kec = 32, id_kel IS NULL) ===
+        $idKota = 32;
+        $tpKota = $initObj([
+            'id_kec' => $idKota,
+            'id_kel' => null,
+        ]);
+
+        $rowPokja4Kota = DB::table(self::TABEL)
+            ->where('id_kec', $idKota)
+            ->whereNull('id_kel')
+            ->where('periode', $periode)
+            ->first();
+
+        if ($rowPokja4Kota) {
+            foreach ($aliases as $a) {
+                $tpKota->$a = (int) ($rowPokja4Kota->$a ?? 0);
             }
-            $perKec[$kec]->{$r->jenis_kader} = (int) $r->total;
         }
+
+        // Hitung 6 indikator kader TP PKK Kota dari d_kader_2026 (id_kel IS NULL)
+        $kaderTpKota = DB::table('d_kader_2026')
+            ->where('id_kec', $idKota)
+            ->whereNull('id_kel')
+            ->where('periode', $periode)
+            ->whereNull('deleted_at')
+            ->whereIn('jenis_kader', self::KADER_ALIASES)
+            ->selectRaw('jenis_kader, COUNT(*) AS total')
+            ->groupBy('jenis_kader')
+            ->get();
+
+        foreach ($kaderTpKota as $r) {
+            $tpKota->{$r->jenis_kader} = (int) $r->total;
+        }
+
+        $perKec['tp_pkk'] = $tpKota;
 
         return $perKec;
     }

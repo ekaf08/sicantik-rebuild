@@ -89,6 +89,33 @@
                     @endforeach
                 </tr>
             @endforeach
+
+            @php
+                $lv     = $level ?? 'kecamatan';
+                $tpKota = $dataPokja4['tp_pkk'] ?? null;
+            @endphp
+            @if ($lv !== 'kelurahan' && $tpKota)
+                <tr>
+                    <td>{{ count($baris) + 1 }}</td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KOTA</td>
+                    @foreach ($kolomPokja4 as $k)
+                        @if ((bool) $k->is_kader)
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                                @unless ($k->is_disable)
+                                    data-id="{{ $k->id }}"
+                                    data-kec-id="{{ $tpKota->id_kec ?? 32 }}"
+                                    data-kec-nama="TP PKK KOTA"
+                                    data-kel-id="0"
+                                    data-is-tp="1"
+                                @endunless>
+                                {{ number_format($tpKota->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td>-</td>
+                        @endif
+                    @endforeach
+                </tr>
+            @endif
         </tbody>
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->

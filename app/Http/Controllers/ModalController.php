@@ -105,20 +105,21 @@ class ModalController extends Controller
             in_array($p->tb_dashboard, ['d_pokja_3_2026', 'd_pokja_4_2026'], true)
             && (bool) $p->is_kader
         ) {
-            $alias = str_replace("'", "''", $p->alias);
-            $sql   = "SELECT id, nik, no_kk, nama, jenis_kelamin, jabatan, no_hp, rw, rt, alamat
-                        FROM d_kader_2026
-                       WHERE id_kec = :kec
-                         AND (:kel = 0 OR id_kel = :kel)
-                         AND jenis_kader = '$alias'
-                         AND periode = :periode
-                         AND deleted_at IS NULL
-                       ORDER BY CASE jabatan
-                           WHEN 'Ketua' THEN 1
-                           WHEN 'Wakil Ketua' THEN 2
-                           WHEN 'Sekretaris' THEN 3
-                           ELSE 4
-                       END, nama ASC";
+            $alias     = str_replace("'", "''", $p->alias);
+            $filterKel = $isTp ? 'id_kel IS NULL' : '(:kel = 0 OR id_kel = :kel)';
+            $sql       = "SELECT id, nik, no_kk, nama, jenis_kelamin, jabatan, no_hp, rw, rt, alamat
+                            FROM d_kader_2026
+                           WHERE id_kec = :kec
+                             AND $filterKel
+                             AND jenis_kader = '$alias'
+                             AND periode = :periode
+                             AND deleted_at IS NULL
+                           ORDER BY CASE jabatan
+                               WHEN 'Ketua' THEN 1
+                               WHEN 'Wakil Ketua' THEN 2
+                               WHEN 'Sekretaris' THEN 3
+                               ELSE 4
+                           END, nama ASC";
             $jenis = (int) $p->jenis_form;
         } else {
             [$sql, $jenis] = $this->queryBawaan($p, $kel, $isTp);
@@ -237,21 +238,6 @@ class ModalController extends Controller
         };
 
         return response()->json([
-<<<<<<< HEAD
-            'id'           => $p->id,
-            'judul'        => strtoupper($p->alias),
-            'tb_dashboard' => $p->tb_dashboard,
-            'alias'        => $p->alias,
-            'jenis_form'   => $jenis,
-            'url_agregat'  => $urlAgregat,
-            'tampilan'     => $tampilan,
-            'kolom'        => $kolom,
-            'rows'         => $rows,
-            'bisa_ubah'    => $bisaHapus,
-            'bisa_edit'    => $bisaEdit,
-            'bisa_tambah'  => $bisaTambah,
-            'bisa_input'   => $bisaInput,
-=======
             'id'            => $p->id,
             'id_pertanyaan' => (int) $p->id,
             'alias'         => $p->alias,
@@ -266,7 +252,6 @@ class ModalController extends Controller
             'bisa_ubah'     => (bool) ($kelSesuai && ($kaderPokja3 || $isDetailPokja4)),
             'kolom'         => $kolom,
             'rows'          => $rows,
->>>>>>> f4a49a0 (Perbaiki konflik merge di ModalController)
         ]);
     }
 

@@ -79,7 +79,35 @@ class Pokja3Controller extends Controller
             return $o;
         });
 
+        // === BARIS TAMBAHAN: TP PKK KOTA (id_kec = 32, id_kel IS NULL) ===
+        $idKota = 32;
+        $tpPkkKota = (object) [
+            'id_kec' => $idKota,
+            'id_kel' => null,
+        ];
+
+        foreach ($aliases as $a) {
+            $tpPkkKota->$a = 0;
+        }
+
+        $cacahKaderKota = DB::table('d_kader_2026')
+            ->where('id_kec', $idKota)
+            ->whereNull('id_kel')
+            ->where('periode', $periode)
+            ->whereNull('deleted_at')
+            ->whereIn('jenis_kader', $kaderAliases)
+            ->selectRaw('jenis_kader, COUNT(*) AS total')
+            ->groupBy('jenis_kader')
+            ->get();
+
+        foreach ($cacahKaderKota as $r) {
+            $tpPkkKota->{$r->jenis_kader} = (int) $r->total;
+        }
+
+        $dataPokja3['tp_pkk'] = $tpPkkKota;
+
         return ['kolomPokja3' => $kolomPokja3, 'dataPokja3' => $dataPokja3];
+
     }
 
     public function cariNik(Request $request)
