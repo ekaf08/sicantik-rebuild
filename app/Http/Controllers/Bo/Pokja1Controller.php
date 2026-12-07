@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Bo;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class Pokja1Controller extends Controller
 {
@@ -26,18 +29,20 @@ class Pokja1Controller extends Controller
 
     /**
      * Aturan TAMBAH data:
-     * - Kota: tidak bisa
-     * - Kecamatan: hanya bisa tambah di baris TP PKK Kecamatan (id_kel === 'tp_pkk')
+     * - Kota: bisa tambah di semua wilayah
+     * - Kecamatan: tidak bisa (terkunci)
      * - Kelurahan: hanya bisa tambah di kelurahannya sendiri
      */
     private function bolehTambahWilayah($role, $idKec, $idKel): bool
     {
+        // Kota: terbuka untuk semua wilayah
         if ($role->is_kota) {
-            return false;
+            return true;
         }
 
+        // Kecamatan: terkunci (hanya lihat)
         if ($role->is_kec) {
-            return (int) $role->user->id_kec === (int) $idKec && $idKel === 'tp_pkk';
+            return false;
         }
 
         if ($role->is_kel) {
@@ -49,18 +54,20 @@ class Pokja1Controller extends Controller
 
     /**
      * Aturan EDIT & HAPUS data:
-     * - Kota: tidak bisa
-     * - Kecamatan: bisa edit & hapus baris TP PKK Kecamatan MAUPUN baris Kelurahan di kecamatannya
+     * - Kota: bisa edit & hapus di semua wilayah
+     * - Kecamatan: tidak bisa (terkunci)
      * - Kelurahan: hanya bisa edit & hapus di kelurahannya sendiri
      */
     private function bolehEditHapusWilayah($role, $idKec, $idKel): bool
     {
+        // Kota: terbuka untuk semua wilayah
         if ($role->is_kota) {
-            return false;
+            return true;
         }
 
+        // Kecamatan: terkunci (hanya lihat)
         if ($role->is_kec) {
-            return (int) $role->user->id_kec === (int) $idKec;
+            return false;
         }
 
         if ($role->is_kel) {
@@ -73,11 +80,11 @@ class Pokja1Controller extends Controller
     public function detail(Request $request)
     {
         $role      = $this->getUserRole();
-        $flagKolom = $request->flag_kolom;
+        $flagKolom = (string) $request->flag_kolom;
         $tipe      = $request->tipe;
-        $idKec     = $request->kec;
+        $idKec     = (int) $request->kec;
         $idKel     = $request->kel;
-        $tahun     = $request->tahun ?? 2026;
+        $tahun     = (int) ($request->tahun ?: 2026);
 
         $namaKec = DB::table('m_kecamatan')->where('id_kec', $idKec)->value('nama_kec') ?? '-';
         $namaKel = (!empty($idKel) && is_numeric($idKel) && (int) $idKel > 0)
@@ -89,7 +96,7 @@ class Pokja1Controller extends Controller
             $q = DB::table('kader_pokja_1_2026 as k')
                 ->whereNull('k.deleted_at')
                 ->where(function ($sub) use ($tahun) {
-                    $sub->where('k.periode', $tahun)->orWhereNull('k.periode')->orWhere('k.periode', '');
+                    $sub->where('k.periode', $tahun)->orWhereNull('k.periode');
                 })
                 ->whereNotNull('k.nik')
                 ->whereNotNull('k.jenis_kelamin')
@@ -168,7 +175,7 @@ class Pokja1Controller extends Controller
             $q = DB::table('m_lotus')
                 ->whereNull('deleted_at')
                 ->where(function ($sub) use ($tahun) {
-                    $sub->where('tahun', $tahun)->orWhereNull('tahun')->orWhere('tahun', '');
+                    $sub->where('tahun', $tahun)->orWhereNull('tahun');
                 })
                 ->whereRaw('LOWER(TRIM(flag_kolom)) = ?', [strtolower(trim($flagKolom))])
                 ->where(function ($sub) use ($idKec, $namaKec) {
@@ -242,7 +249,7 @@ class Pokja1Controller extends Controller
             $q = DB::table('peserta_lotus')
                 ->whereNull('deleted_at')
                 ->where(function ($sub) use ($tahun) {
-                    $sub->where('tahun', $tahun)->orWhereNull('tahun')->orWhere('tahun', '');
+                    $sub->where('tahun', $tahun)->orWhereNull('tahun');
                 })
                 ->whereRaw('LOWER(TRIM(flag_kolom)) = ?', [strtolower(trim($flagKolom))])
                 ->where(function ($sub) use ($idKec, $namaKec) {
@@ -340,7 +347,7 @@ class Pokja1Controller extends Controller
 
         $idKec   = (int) $validated['id_kec'];
         $idKel   = (int) $validated['id_kel'];
-        $periode = (int) ($validated['periode'] ?? 2026);
+        $periode = (int) ($validated['periode'] ?: 2026);
         $isTp    = (int) ($validated['is_tp'] ?? 0) === 1 && $idKel === 0;
 
         $pertanyaan = DB::table('m_pertanyaan_dashboard_2026')
@@ -531,7 +538,7 @@ class Pokja1Controller extends Controller
             'nilai'         => 'required|integer|min:0|max:2147483647',
         ]);
 
-        $periode = (int) ($validated['periode'] ?? 2026);
+        $periode = (int) ($validated['periode'] ?: 2026);
 
         abort_unless($this->wilayahValid($validated['id_kec'], $validated['id_kel']), 422, 'Kelurahan tidak sesuai dengan kecamatan.');
         $this->cekAksesWilayah((int) $validated['id_kec'], (int) $validated['id_kel']);
@@ -564,21 +571,18 @@ class Pokja1Controller extends Controller
         abort_if(!$user, 401, 'Unauthenticated.');
         abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengelola data TP PKK Kota/Kecamatan.');
 
+        $isKota = Access::isSuperUser() || (int) ($user->id_kec ?? 0) === 32;
+        abort_if(!$isKota, 403, 'Hanya user tingkat Kota yang dapat mengelola data TP PKK.');
+
         if ($tbDashboard === 'd_pokja_3_2026') {
             abort_if($idKec !== 32, 403, 'CRUD kader TP PKK Pokja 3 hanya diizinkan pada baris TP PKK KOTA.');
 
-            $isKota = Access::isSuperUser() || (int) ($user->id_kec ?? 0) === 32;
-            abort_if(!$isKota, 403, 'Anda tidak memiliki hak akses untuk mengelola data TP PKK Kota.');
             return;
         }
 
         // Khusus kader TP PKK Pokja 2 tingkat kecamatan
         $kecAda = DB::table('m_kecamatan')->where('id_kec', $idKec)->exists();
         abort_unless($kecAda, 422, 'Kecamatan tidak valid.');
-
-        if (!empty($user->id_kec) && (int) $user->id_kec !== 32) {
-            abort_if((int) $user->id_kec !== $idKec, 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
-        }
     }
 
     private function cekAksesWilayah(int $idKec, int $idKel): void
@@ -586,11 +590,15 @@ class Pokja1Controller extends Controller
         $user = auth()->user();
         abort_if(!$user, 401, 'Unauthenticated.');
 
-        abort_if(empty($user->id_kel), 403, 'Input data Pokja 3 hanya dapat dilakukan oleh user tingkat kelurahan.');
-        abort_if((int) $user->id_kel !== $idKel, 403, 'Anda tidak memiliki hak akses untuk kelurahan ini.');
-
-        if (!empty($user->id_kec)) {
-            abort_if((int) $user->id_kec !== $idKec, 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
+        // Kelurahan: hanya kelurahannya sendiri
+        if (!empty($user->id_kel)) {
+            abort_if((int) $user->id_kel !== $idKel, 403, 'Anda tidak memiliki hak akses untuk kelurahan ini.');
+            abort_if(!empty($user->id_kec) && (int) $user->id_kec !== $idKec, 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
+            return;
         }
+
+        // Kota: terbuka untuk semua wilayah; Kecamatan: terkunci
+        $isKota = Access::isSuperUser() || (int) ($user->id_kec ?? 0) === 32;
+        abort_if(!$isKota, 403, 'Akun kecamatan tidak dapat mengubah data.');
     }
 }
