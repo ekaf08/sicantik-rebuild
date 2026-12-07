@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Bo;
 
 use App\Http\Controllers\Controller;
+use App\Support\Access;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -95,10 +96,6 @@ class Pokja3Controller extends Controller
             return ['kolomPokja3' => $kolomPokja3, 'dataPokja3' => $perKel];
         }
 
-        if ($idKec !== null) {
-            return ['kolomPokja3' => $kolomPokja3, 'dataPokja3' => $perKel];
-        }
-
         $dataPokja3 = $perKel->groupBy('id_kec')->map(function ($rows, $kec) use ($aliases) {
             $o = new \stdClass();
             $o->id_kec = $kec;
@@ -109,7 +106,7 @@ class Pokja3Controller extends Controller
         });
 
         // === BARIS TAMBAHAN: TP PKK KOTA (id_kec = 32, id_kel IS NULL) ===
-        $idKota = 32;
+        $idKota    = 32;
         $tpPkkKota = (object) [
             'id_kec' => $idKota,
             'id_kel' => null,
@@ -136,7 +133,6 @@ class Pokja3Controller extends Controller
         $dataPokja3['tp_pkk'] = $tpPkkKota;
 
         return ['kolomPokja3' => $kolomPokja3, 'dataPokja3' => $dataPokja3];
-
     }
 
     public function cariNik(Request $request)
@@ -233,8 +229,9 @@ class Pokja3Controller extends Controller
             abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengisi data TP PKK Kota/Kecamatan.');
 
             if ((int) $validated['id_kec'] === 32) {
+                $isKota = empty($user->id_kec) || (int) $user->id_kec === 32 || Access::isSuperUser();
                 abort_unless(
-                    $bolehPokja3 && (\App\Support\Access::isSuperUser() || (int) ($user->id_kec ?? 0) === 32),
+                    $isKota,
                     403,
                     'Anda tidak memiliki hak akses untuk mengisi data TP PKK Kota.'
                 );
@@ -279,6 +276,8 @@ class Pokja3Controller extends Controller
 
                 if ($idKelSimpan !== null) {
                     $this->syncJumlahKader($validated['id_kec'], $idKelSimpan, $periode, $jenisKader);
+                } elseif ((int) $validated['id_kec'] === 32 && in_array($jenisKader, ['kader_koperasi', 'kader_keterampilan'], true)) {
+                    $this->syncJumlahKaderTpKota($periode, $jenisKader);
                 }
             });
         } catch (QueryException $e) {
@@ -306,12 +305,13 @@ class Pokja3Controller extends Controller
 
         abort_if(!$kader, 404, 'Data kader tidak ditemukan.');
 
-        $kaderValid = DB::table('m_pertanyaan_dashboard_2026')
-            ->whereIn('tb_dashboard', ['d_pokja_3_2026', 'd_pokja_2_2026'])
-            ->where('is_kader', true)
-            ->whereNull('deleted_at')
-            ->where('alias', $kader->jenis_kader)
-            ->exists();
+        $kaderValid = in_array($kader->jenis_kader, ['kader_khusus_koperasi', 'kader_khusus_keterampilan'], true)
+            || DB::table('m_pertanyaan_dashboard_2026')
+                ->whereIn('tb_dashboard', ['d_pokja_3_2026', 'd_pokja_2_2026'])
+                ->where('is_kader', true)
+                ->whereNull('deleted_at')
+                ->where('alias', $kader->jenis_kader)
+                ->exists();
 
         abort_unless($kaderValid, 422, 'Data ini bukan kader yang valid.');
 
@@ -325,6 +325,8 @@ class Pokja3Controller extends Controller
 
             if (!empty($kader->id_kel)) {
                 $this->syncJumlahKader((int) $kader->id_kec, (int) $kader->id_kel, (int) $kader->periode, $kader->jenis_kader);
+            } elseif ((int) $kader->id_kec === 32 && in_array($kader->jenis_kader, ['kader_koperasi', 'kader_keterampilan', 'kader_khusus_koperasi', 'kader_khusus_keterampilan'], true)) {
+                $this->syncJumlahKaderTpKota((int) $kader->periode, $kader->jenis_kader);
             }
         });
 
@@ -355,12 +357,13 @@ class Pokja3Controller extends Controller
 
         abort_if(!$kader, 404, 'Data kader tidak ditemukan.');
 
-        $kaderValid = DB::table('m_pertanyaan_dashboard_2026')
-            ->whereIn('tb_dashboard', ['d_pokja_3_2026', 'd_pokja_2_2026'])
-            ->where('is_kader', true)
-            ->whereNull('deleted_at')
-            ->where('alias', $kader->jenis_kader)
-            ->exists();
+        $kaderValid = in_array($kader->jenis_kader, ['kader_khusus_koperasi', 'kader_khusus_keterampilan'], true)
+            || DB::table('m_pertanyaan_dashboard_2026')
+                ->whereIn('tb_dashboard', ['d_pokja_3_2026', 'd_pokja_2_2026'])
+                ->where('is_kader', true)
+                ->whereNull('deleted_at')
+                ->where('alias', $kader->jenis_kader)
+                ->exists();
 
         abort_unless($kaderValid, 422, 'Data ini bukan kader yang valid.');
 
@@ -446,7 +449,43 @@ class Pokja3Controller extends Controller
         $this->upsertPokja3($idKec, $idKel, $periode, [$jenisKader => $total]);
     }
 
-     
+    private function syncJumlahKaderTpKota(int $periode, string $jenisKader): void
+    {
+        $kolomPokja2 = str_contains($jenisKader, 'koperasi') ? 'kader_koperasi' : 'kader_keterampilan';
+        $listJenis   = $kolomPokja2 === 'kader_koperasi'
+            ? ['kader_koperasi', 'kader_khusus_koperasi']
+            : ['kader_keterampilan', 'kader_khusus_keterampilan'];
+
+        $total = DB::table('d_kader_2026')
+            ->where('id_kec', 32)
+            ->whereNull('id_kel')
+            ->where('periode', $periode)
+            ->whereIn('jenis_kader', $listJenis)
+            ->whereNull('deleted_at')
+            ->count();
+
+        $existing = DB::table('d_pokja_2_2026')
+            ->where('periode', $periode)
+            ->where('id_kec', 32)
+            ->where(fn ($q) => $q->whereNull('id_kel')->orWhere('id_kel', 0))
+            ->first();
+
+        if ($existing) {
+            DB::table('d_pokja_2_2026')
+                ->where('id', $existing->id)
+                ->update([$kolomPokja2 => $total, 'updated_at' => now()]);
+        } else {
+            DB::table('d_pokja_2_2026')->insert([
+                'id_kec'     => 32,
+                'id_kel'     => null,
+                'periode'    => $periode,
+                $kolomPokja2 => $total,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+    }
+
     public function syncJumlahToga(int $idKec, int $idKel, int $periode): void
     {
         if ($idKel <= 0) {

@@ -59,22 +59,28 @@ class ModalController extends Controller
             $jenis = (int) $p->jenis_form;
 
             if ($isTp && $p->tb_dashboard === 'd_pokja_2_2026') {
-                $alias = str_replace("'", "''", $p->alias);
-                $sql   = "SELECT id,
-                                 no_kk AS \"NO KK\",
-                                 nik AS \"NIK\",
-                                 nama AS \"NAMA\",
-                                 jenis_kelamin AS \"JENIS KELAMIN\",
-                                 rt AS \"RT\",
-                                 rw AS \"RW\",
-                                 alamat AS \"ALAMAT\"
-                            FROM d_kader_2026
-                           WHERE id_kec = :kec
-                             AND id_kel IS NULL
-                             AND jenis_kader = '$alias'
-                             AND periode = :periode
-                             AND deleted_at IS NULL
-                           ORDER BY nama ASC";
+                $alias       = str_replace("'", "''", $p->alias);
+                $filterJenis = ($kec === 32)
+                    ? ($p->alias === 'kader_koperasi'
+                        ? "jenis_kader IN ('kader_koperasi', 'kader_khusus_koperasi')"
+                        : "jenis_kader IN ('kader_keterampilan', 'kader_khusus_keterampilan')")
+                    : "jenis_kader = '$alias'";
+
+                $sql = "SELECT id,
+                               no_kk AS \"NO KK\",
+                               nik AS \"NIK\",
+                               nama AS \"NAMA\",
+                               jenis_kelamin AS \"JENIS KELAMIN\",
+                               rt AS \"RT\",
+                               rw AS \"RW\",
+                               alamat AS \"ALAMAT\"
+                          FROM d_kader_2026
+                         WHERE id_kec = :kec
+                           AND (id_kel IS NULL OR id_kel = 0)
+                           AND $filterJenis
+                           AND periode = :periode
+                           AND deleted_at IS NULL
+                         ORDER BY nama ASC";
             } elseif ($isTp && $p->tb_dashboard === 'data_umum_2026') {
                 $jk = str_ends_with($p->alias, '_p') ? 'P' : 'L';
                 $sql = preg_replace(
@@ -191,6 +197,10 @@ class ModalController extends Controller
             && $p->tb_dashboard === 'd_pokja_2_2026'
             && in_array($p->alias, ['kader_koperasi', 'kader_keterampilan'], true);
 
+        $tpKotaPokja2 = $isKota && $isTp && $kec === 32
+            && $p->tb_dashboard === 'd_pokja_2_2026'
+            && in_array($p->alias, ['kader_koperasi', 'kader_keterampilan'], true);
+
         $tpKecDataUmum = (($isKecamatan && $isTp && $kec > 0 && (int) $user->id_kec === $kec) || (Access::isSuperUser() && $isTp))
             && $p->tb_dashboard === 'data_umum_2026';
 
@@ -226,19 +236,23 @@ class ModalController extends Controller
                 ))
             );
 
+        // Akun Kelurahan hanya kelurahannya; Akun Kecamatan HANYA TP PKK KECAMATAN; Akun Kota HANYA TP PKK KOTA
         $bisaTambah = $tpKecPokja2
+            || $tpKotaPokja2
             || ($tpKecDataUmum && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && !$isTp && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehTambah);
 
         $bisaEdit = $tpKecPokja2
+            || $tpKotaPokja2
             || ($tpKecDataUmum && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && !$isTp && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehUbah);
 
         $bisaHapus = $tpKecPokja2
+            || $tpKotaPokja2
             || ($tpKecDataUmum && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))

@@ -261,7 +261,7 @@ function rapikanBarisDashboard() {
   document.querySelectorAll('.tab-content table tbody tr').forEach(tr => {
     const teks = tr.textContent.toUpperCase();
 
-    if (teks.includes('TP PKK KECAMATAN')) {
+    if (teks.includes('TP PKK KECAMATAN') || teks.includes('TP PKK KOTA')) {
       tr.classList.add('baris-tp-kec');
       const tdNo = tr.querySelector('td:first-child');
       if (tdNo && /^\d+$/.test(tdNo.textContent.trim())) {

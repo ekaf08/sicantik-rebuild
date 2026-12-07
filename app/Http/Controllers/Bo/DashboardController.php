@@ -185,6 +185,7 @@ class DashboardController extends Controller
 
         $cacahPokja2 = DB::table('d_kader_2026')
             ->where('periode', 2026)->whereNull('deleted_at')
+            ->where('id_kec', '!=', 32)
             ->whereIn('jenis_kader', array_values($mapPokja2))
             ->selectRaw('id_kec, jenis_kader, COUNT(*) AS total')
             ->groupBy('id_kec', 'jenis_kader')->get();
@@ -342,24 +343,21 @@ class DashboardController extends Controller
             $dataPokja2[$idKec]->taman_bacaan = $total;
         }
 
-        // === BARIS TAMBAHAN: TP PKK KOTA (id_kec = 32, id_kel IS NULL) ===
+        // === BARIS TAMBAHAN: TP PKK KOTA (id_kec = 32, id_kel = NULL) ===
         $tpPkkKota = (object) ['id_kec' => 32, 'id_kel' => null];
         foreach ($kolomPokja2 as $k) {
             $tpPkkKota->{$k->alias} = 0;
         }
 
-        $cacahKota = DB::table('d_kader_2026')
-            ->where('id_kec', 32)
-            ->whereNull('id_kel')
+        $rowKota = DB::table('d_pokja_2_2026')
             ->where('periode', 2026)
-            ->whereNull('deleted_at')
-            ->whereIn('jenis_kader', array_values($mapPokja2))
-            ->selectRaw('jenis_kader, COUNT(*) AS total')
-            ->groupBy('jenis_kader')
-            ->get();
+            ->where('id_kec', 32)
+            ->where(fn ($q) => $q->whereNull('id_kel')->orWhere('id_kel', 0))
+            ->first();
 
-        foreach ($cacahKota as $r) {
-            $tpPkkKota->{$aliasDariJenis[$r->jenis_kader]} = $r->total;
+        if ($rowKota) {
+            $tpPkkKota->kader_koperasi     = (int) ($rowKota->kader_koperasi ?? 0);
+            $tpPkkKota->kader_keterampilan = (int) ($rowKota->kader_keterampilan ?? 0);
         }
 
         $dataPokja2['tp_pkk'] = $tpPkkKota;

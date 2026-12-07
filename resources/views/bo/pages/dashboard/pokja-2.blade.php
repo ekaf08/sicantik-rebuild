@@ -156,8 +156,8 @@
                 // Sesuaikan alias kolom 21 & 22 jika berbeda di database (misal: kader_koperasi, kader_keterampilan)
                 $kolomAktifTp = ['kader_koperasi', 'kader_keterampilan'];
             @endphp
-            <tr class="fw-bold bg-light-warning">
-                <td>{{ $baris->count() + 1 }}</td>
+            <tr class="fw-bold baris-tp-kec">
+                <td></td>
                 <td class="text-start fw-bold text-uppercase">{{ $namaTpPkk }}</td>
 
                 @foreach ($kolomPokja2 as $idx => $k)

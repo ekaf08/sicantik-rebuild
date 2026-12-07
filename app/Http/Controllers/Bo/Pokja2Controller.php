@@ -88,10 +88,14 @@ class Pokja2Controller extends Controller
             ->where('periode', $periode)
             ->whereNull('deleted_at')
             ->whereIn('jenis_kader', array_values($mapKader))
+            ->whereNotNull('id_kel')
+            ->where('id_kel', '>', 0)
             ->whereNotNull($keyWilayah)
-            ->where($keyWilayah, '>', 0); // <-- TAMBAHKAN INI
+            ->where($keyWilayah, '>', 0);
         if ($idKec) {
             $qKader->where('id_kec', $idKec);
+        } else {
+            $qKader->where('id_kec', '!=', 32);
         }
 
         $aliasDariJenis = array_flip($mapKader);
@@ -177,21 +181,30 @@ class Pokja2Controller extends Controller
             $tpObj->{$k->alias} = 0;
         }
 
-        $qTp = DB::table('d_kader_2026')
-            ->where('periode', $periode)
-            ->whereNull('deleted_at')
-            ->whereIn('jenis_kader', ['kader_koperasi', 'kader_keterampilan'])
-            ->where(fn ($q) => $q->whereNull('id_kel')->orWhere('id_kel', 0));
-
         if ($idKec) {
-            $qTp->where('id_kec', $idKec);
-        } else {
-            // Tingkat Kota (id_kec = 32 sesuai master kota Surabaya)
-            $qTp->where('id_kec', 32);
-        }
+            $qTp = DB::table('d_kader_2026')
+                ->where('periode', $periode)
+                ->whereNull('deleted_at')
+                ->whereIn('jenis_kader', ['kader_koperasi', 'kader_keterampilan'])
+                ->where('id_kec', $idKec)
+                ->where(fn ($q) => $q->whereNull('id_kel')->orWhere('id_kel', 0));
 
-        foreach ($qTp->selectRaw('jenis_kader, COUNT(*) AS total')->groupBy('jenis_kader')->get() as $r) {
-            $tpObj->{$r->jenis_kader} = $r->total;
+            foreach ($qTp->selectRaw('jenis_kader, COUNT(*) AS total')->groupBy('jenis_kader')->get() as $r) {
+                $tpObj->{$r->jenis_kader} = $r->total;
+            }
+        } else {
+            // Tingkat Kota (id_kec = 32, id_kel = NULL)
+            $qTp = DB::table('d_kader_2026')
+                ->where('periode', $periode)
+                ->whereNull('deleted_at')
+                ->whereIn('jenis_kader', ['kader_koperasi', 'kader_keterampilan', 'kader_khusus_koperasi', 'kader_khusus_keterampilan'])
+                ->where('id_kec', 32)
+                ->where(fn ($q) => $q->whereNull('id_kel')->orWhere('id_kel', 0));
+
+            foreach ($qTp->selectRaw('jenis_kader, COUNT(*) AS total')->groupBy('jenis_kader')->get() as $r) {
+                $aliasKolom = str_contains($r->jenis_kader, 'koperasi') ? 'kader_koperasi' : 'kader_keterampilan';
+                $tpObj->$aliasKolom += $r->total;
+            }
         }
 
         $dataPokja2['tp_pkk'] = $tpObj;
