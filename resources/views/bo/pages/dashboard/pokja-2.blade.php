@@ -147,13 +147,34 @@
         @endforeach
 
         {{-- BARIS TAMBAHAN: TP PKK KECAMATAN / TP PKK KOTA --}}
-        @if (!empty($dataPokja2['tp_pkk']))
+        @php
+            $lvTp = $level ?? 'kecamatan';
+            $tpRow = $dataPokja2['tp_pkk'] ?? null;
+
+            if (!$tpRow && $lvTp === 'kelurahan' && !empty($kec->id_kec)) {
+                $tpRow = (object) [
+                    'kader_koperasi' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                        ->where('id_kec', $kec->id_kec)
+                        ->whereNull('id_kel')
+                        ->where('periode', 2026)
+                        ->where('jenis_kader', 'kader_koperasi')
+                        ->whereNull('deleted_at')
+                        ->count(),
+                    'kader_keterampilan' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                        ->where('id_kec', $kec->id_kec)
+                        ->whereNull('id_kel')
+                        ->where('periode', 2026)
+                        ->where('jenis_kader', 'kader_keterampilan')
+                        ->whereNull('deleted_at')
+                        ->count(),
+                ];
+            }
+        @endphp
+
+        @if (!empty($tpRow))
             @php
-                $lvTp         = $level ?? 'kecamatan';
-                $tpRow        = $dataPokja2['tp_pkk'];
                 $namaTpPkk    = $lvTp === 'kelurahan' ? 'TP PKK KECAMATAN' : 'TP PKK KOTA';
                 $kecIdTp      = $lvTp === 'kelurahan' ? $kec->id_kec : 32;
-                // Sesuaikan alias kolom 21 & 22 jika berbeda di database (misal: kader_koperasi, kader_keterampilan)
                 $kolomAktifTp = ['kader_koperasi', 'kader_keterampilan'];
             @endphp
             <tr class="fw-bold baris-tp-kec">
@@ -162,7 +183,6 @@
 
                 @foreach ($kolomPokja2 as $idx => $k)
                     @php
-                        // Kolom tabel ke-21 & 22 adalah index ke-18 & 19 di $kolomPokja2 (karena kolom 1=NO, 2=NAMA)
                         $noKolom = $idx + 3;
                         $bolehIsi = in_array($noKolom, [21, 22]) || in_array($k->alias, $kolomAktifTp);
                     @endphp
