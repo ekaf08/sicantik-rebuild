@@ -290,12 +290,20 @@ class DataUmumController extends Controller
 
         $user        = $request->user();
         $isKecamatan = $user && !empty($user->id_kec) && empty($user->id_kel) && (int) $user->id_kec !== 32;
+        $isKota      = $user && (
+            Access::isSuperUser()
+            || (empty($user->id_kel) && in_array((int) ($user->id_kec ?? 0), [0, 32], true))
+        );
 
         if ($isTp) {
+            $bolehTp = Access::isSuperUser()
+                || ($isKecamatan && (int) $user->id_kec === (int) $request->id_kec)
+                || ($isKota && (int) $request->id_kec === 32);
+
             abort_unless(
-                Access::isSuperUser() || ($isKecamatan && (int) $user->id_kec === (int) $request->id_kec),
+                $bolehTp,
                 403,
-                'Hanya akun kecamatan terkait yang dapat mengubah data TP PKK Kecamatan.'
+                'Hanya akun berwenang yang dapat mengubah data TP PKK.'
             );
         }
 
@@ -370,15 +378,24 @@ class DataUmumController extends Controller
         }
 
         // Kader Data Umum (anggota_tp_pkk_l/p, umum_l/p)
+        // Kader Data Umum (anggota_tp_pkk_l/p, umum_l/p)
         $isTp        = (int) $request->input('is_tp', 0) === 1;
         $user        = $request->user();
         $isKecamatan = $user && !empty($user->id_kec) && empty($user->id_kel) && (int) $user->id_kec !== 32;
+        $isKota      = $user && (
+            Access::isSuperUser()
+            || (empty($user->id_kel) && in_array((int) ($user->id_kec ?? 0), [0, 32], true))
+        );
 
         if ($isTp) {
+            $bolehTp = Access::isSuperUser()
+                || ($isKecamatan && (int) $user->id_kec === (int) $request->id_kec)
+                || ($isKota && (int) $request->id_kec === 32);
+
             abort_unless(
-                Access::isSuperUser() || ($isKecamatan && (int) $user->id_kec === (int) $request->id_kec),
+                $bolehTp,
                 403,
-                'Hanya akun kecamatan terkait yang dapat menambah kader TP PKK Kecamatan.'
+                'Hanya akun berwenang yang dapat menambah kader TP PKK.'
             );
         }
 

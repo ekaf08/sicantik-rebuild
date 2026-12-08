@@ -428,7 +428,7 @@ function tampilkanPokja1(hasil) {
   const baris = hasil.rows.map((r, i) => {
     let tombolAksi = '';
     if (adaAksi) {
-      if (hasil.is_kota) {
+      if (!hasil.bisa_edit && !hasil.bisa_ubah) {
         tombolAksi = ctx.tipe === 'kader'
           ? `<button type="button" class="btn btn-sm" style="background-color:#d5d7e2; color:#4b5675;" onclick="alertAksesKota()"><i class="fas fa-lock"></i></button>`
           : `<button type="button" class="btn btn-sm btn-warning me-1" onclick="alertAksesKota()"><i class="fas fa-edit"></i></button>

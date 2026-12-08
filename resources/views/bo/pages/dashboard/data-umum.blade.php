@@ -112,6 +112,85 @@
                 </tr>
             @endforeach
 
+            {{-- BARIS TAMBAHAN: TP PKK KOTA (HANYA AKUN/TAMPILAN KOTA) --}}
+            @php
+                $lvTpKota   = $level ?? 'kecamatan';
+                $userTpKota = auth()->user();
+                $isKotaRole = $userTpKota && (
+                    (int) ($userTpKota->id_kec ?? 0) === 32
+                    || (method_exists($userTpKota, 'hasRole') && $userTpKota->hasRole(['kota', 'superadmin', 'admin']))
+                    || in_array(strtolower((string) ($userTpKota->role ?? $userTpKota->level ?? '')), ['kota', 'superadmin', 'super_admin', 'admin'], true)
+                );
+                $isKecOnly  = $userTpKota && !$isKotaRole && !empty($userTpKota->id_kec) && (int) $userTpKota->id_kec !== 32;
+            @endphp
+
+            @if ($lvTpKota === 'kecamatan' && !$isKecOnly)
+                @php
+                    $tpKotaDb = \Illuminate\Support\Facades\DB::table('data_umum_2026')
+                        ->where('id_kec', 32)
+                        ->whereNull('id_kel')
+                        ->where('periode', 2026)
+                        ->first();
+
+                    $tpKotaRow = $data['tp_pkk_kota'] ?? ($tpKotaDb ?? (object) []);
+
+                    $kaderKota = \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                        ->select('jenis_kader', 'jenis_kelamin', \Illuminate\Support\Facades\DB::raw('COUNT(*) as total'))
+                        ->where('id_kec', 32)
+                        ->whereNull('id_kel')
+                        ->where('periode', 2026)
+                        ->whereNull('deleted_at')
+                        ->groupBy('jenis_kader', 'jenis_kelamin')
+                        ->get();
+
+                    foreach ($kaderKota as $kk) {
+                        $jk = strtolower((string) $kk->jenis_kelamin);
+                        if ($kk->jenis_kader === 'anggota_tp_pkk') {
+                            if ($jk === 'l') $tpKotaRow->anggota_tp_pkk_l = (int) $kk->total;
+                            if ($jk === 'p') $tpKotaRow->anggota_tp_pkk_p = (int) $kk->total;
+                        } elseif ($kk->jenis_kader === 'umum') {
+                            if ($jk === 'l') $tpKotaRow->umum_l = (int) $kk->total;
+                            if ($jk === 'p') $tpKotaRow->umum_p = (int) $kk->total;
+                        }
+                    }
+
+                    $kolomAktifTpKota = [
+                        'anggota_tp_pkk_l', 'anggota_tp_pkk_p',
+                        'umum_l', 'umum_p',
+                        'honorer_l', 'honorer_p',
+                        'bantuan_l', 'bantuan_p',
+                    ];
+                @endphp
+                <tr class="fw-bold baris-tp-kota">
+                    <td></td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KOTA</td>
+
+                    @foreach ($kolom as $idx => $k)
+                        @php
+                            $noKolom  = $idx + 3;
+                            $bolehIsi = in_array($noKolom, [14, 15, 16, 17, 20, 21, 22, 23], true)
+                                || in_array($k->alias, $kolomAktifTpKota, true);
+                        @endphp
+
+                        @if ($bolehIsi)
+                            <td class="agregat-trigger fw-bold"
+                                data-id="{{ $k->id }}"
+                                data-kec-id="32"
+                                data-kec-nama="TP PKK KOTA"
+                                data-nama="TP PKK KOTA"
+                                data-kel-id="0"
+                                data-is-tp="1">
+                                {{ number_format($tpKotaRow->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td class="bg-light"></td>
+                        @endif
+                    @endforeach
+
+                    <td>{{ $tpKotaRow->keterangan ?? '' }}</td>
+                </tr>
+            @endif
+
             {{-- BARIS TAMBAHAN: TP PKK KECAMATAN --}}
             @if (($level ?? 'kecamatan') === 'kelurahan' && !empty($data['tp_pkk']))
                 @php
@@ -139,6 +218,7 @@
                                 data-id="{{ $k->id }}"
                                 data-kec-id="{{ $kec->id_kec }}"
                                 data-kec-nama="TP PKK KECAMATAN"
+                                data-nama="TP PKK KECAMATAN"
                                 data-kel-id="0"
                                 data-is-tp="1">
                                 {{ number_format($tpRow->{$k->alias} ?? 0, 0, ',', '.') }}
@@ -151,7 +231,6 @@
                     <td>{{ $tpRow->keterangan ?? '' }}</td>
                 </tr>
             @endif
-            
         </tbody>
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->

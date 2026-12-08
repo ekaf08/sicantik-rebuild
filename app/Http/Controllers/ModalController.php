@@ -204,6 +204,9 @@ class ModalController extends Controller
         $tpKecDataUmum = (($isKecamatan && $isTp && $kec > 0 && (int) $user->id_kec === $kec) || (Access::isSuperUser() && $isTp))
             && $p->tb_dashboard === 'data_umum_2026';
 
+        $tpKotaDataUmum = $isKota && $isTp && $kec === 32
+            && $p->tb_dashboard === 'data_umum_2026';
+
         // TP PKK Kota (id_kec = 32) atau TP PKK Kecamatan (id_kec = $user->id_kec) untuk kader Pokja 3 (jenis_form = 2)
         $tpPokja3 = $isTp && $kaderPokja3 && (int) $jenis === 2 && (
             ($isKota && $kec === 32)
@@ -239,21 +242,21 @@ class ModalController extends Controller
         // Akun Kelurahan hanya kelurahannya; Akun Kecamatan HANYA TP PKK KECAMATAN; Akun Kota HANYA TP PKK KOTA
         $bisaTambah = $tpKecPokja2
             || $tpKotaPokja2
-            || ($tpKecDataUmum && $kaderDataUmum)
+            || (($tpKecDataUmum || $tpKotaDataUmum) && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && !$isTp && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehTambah);
 
         $bisaEdit = $tpKecPokja2
             || $tpKotaPokja2
-            || ($tpKecDataUmum && $kaderDataUmum)
+            || (($tpKecDataUmum || $tpKotaDataUmum) && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && !$isTp && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehUbah);
 
         $bisaHapus = $tpKecPokja2
             || $tpKotaPokja2
-            || ($tpKecDataUmum && $kaderDataUmum)
+            || (($tpKecDataUmum || $tpKotaDataUmum) && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && !$isTp && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehHapus);
