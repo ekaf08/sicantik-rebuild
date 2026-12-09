@@ -115,7 +115,10 @@ class LaporanKegiatanController extends Controller
             ->where('kegiatan_status', true)->whereNull('deleted_at')
             ->orderBy('kegiatan_id')->get();
  
-        return view('bo.pages.laporan.laporan-kegiatan.index', compact('kegiatan'));
+        $user   = Auth::user();
+$isKota = empty($user->id_kec) && empty($user->id_kel);
+
+return view('bo.pages.laporan.laporan-kegiatan.index', compact('kegiatan', 'isKota'));
     }
  
     // Export ke Excel (.xlsx), mengikuti filter yang sedang aktif
@@ -400,8 +403,7 @@ class LaporanKegiatanController extends Controller
             ->leftJoin('users as u', 'u.id', '=', 'l.created_by')
             ->whereNull('l.deleted_at');
 
-        if ($f['kec']) { $q->where('u.id_kec', $f['kec']); }
-        if ($f['kel']) { $q->where('u.id_kel', $f['kel']); }
+        $this->scopeWilayah($q, $f['kec'] ?? null, $f['kel'] ?? null);
         if ($pakaiPokja && in_array((string) $f['pokja'], ['1', '2', '3', '4', '5'], true)) {
             $kode = (string) $f['pokja'] === '5' ? 'SEKRETARIS' : 'POKJA' . $f['pokja'];
             $q->whereRaw("UPPER(REPLACE(l.laporan_kegiatan_sub, ' ', '')) = ?", [$kode]);
@@ -427,9 +429,10 @@ class LaporanKegiatanController extends Controller
     /* ---------- helper ---------- */
  
     // Query dasar: dipakai tabel dan export, lengkap dengan semua filter
+    // Query dasar: dipakai tabel dan export, lengkap dengan semua filter
     private function baseQuery(Request $request)
     {
-        return DB::table(self::T . ' as l')
+        $q = DB::table(self::T . ' as l')
             ->leftJoin('m_kegiatan as k', 'k.kegiatan_id', '=', 'l.kegiatan_id')
             ->leftJoin('m_sub_kegiatan as s', 's.sub_kegiatan_id', '=', 'l.sub_kegiatan_id')
             ->leftJoin('users as u', 'u.id', '=', 'l.created_by')
@@ -441,10 +444,11 @@ class LaporanKegiatanController extends Controller
                 'l.file_notulen', 'l.nama_notulen', 'l.laporan_kegiatan_sub', 'l.created_by', 'l.created_at',
                 'k.kegiatan_nama', 's.sub_kegiatan_nama',
                 'u.name as nama_pembuat'
-            ])
-            ->when($request->kecamatan, fn ($q, $v) => $q->where('u.id_kec', $v))
-            ->when($request->kelurahan, fn ($q, $v) => $q->where('u.id_kel', $v))
-            ->when($request->bulan, function ($q, $v) {
+            ]);
+
+        $this->scopeWilayah($q, $request->kecamatan, $request->kelurahan);
+
+        return $q->when($request->bulan, function ($q, $v) {
                 [$y, $m] = explode('-', $v);
                 $q->whereYear('l.laporan_kegiatan_tanggal', $y)->whereMonth('l.laporan_kegiatan_tanggal', $m);
             })
@@ -454,6 +458,19 @@ class LaporanKegiatanController extends Controller
             })
             ->orderByDesc('l.laporan_kegiatan_tanggal')
             ->orderByDesc('l.laporan_kegiatan_id');
+    }
+
+    private function scopeWilayah($q, $reqKec = null, $reqKel = null): void
+    {
+        $user = Auth::user();
+        if (!empty($user->id_kel)) {
+            $q->where('u.id_kel', $user->id_kel);
+        } elseif (!empty($user->id_kec)) {
+            $q->where('u.id_kec', $user->id_kec)->whereNull('u.id_kel');
+        } else {
+            if ($reqKec) { $q->where('u.id_kec', $reqKec); }
+            if ($reqKel) { $q->where('u.id_kel', $reqKel); }
+        }
     }
  
     private function terapkanCari($q, string $s): void

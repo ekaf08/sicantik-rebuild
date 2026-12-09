@@ -39,12 +39,23 @@ Route::middleware('guest')->group(function () {
 
 
 
-// Endpoint AJAX Modal Data Umum (cukup login tanpa cek tabel menu)
+// Endpoint AJAX Modal Data Umum & Laporan Kegiatan (cukup login tanpa cek tabel menu)
 Route::middleware('auth')->group(function () {
     Route::post('/data-umum/agregat', [DataUmumController::class, 'updateAgregat'])->name('data-umum.agregat.update');
     Route::post('/data-umum/detail', [DataUmumController::class, 'storeDetail'])->name('data-umum.detail.store');
     Route::put('/data-umum/detail/{id}', [DataUmumController::class, 'updateDetail'])->name('data-umum.detail.update')->whereNumber('id');
     Route::delete('/data-umum/detail/{id}', [DataUmumController::class, 'destroyDetail'])->name('data-umum.detail.destroy')->whereNumber('id');
+
+    // Aksi & AJAX Laporan Kegiatan
+    Route::post('laporan-kegiatan', [LaporanKegiatanController::class, 'store'])->name('laporan-kegiatan.store');
+    Route::get('laporan-kegiatan/wilayah/kecamatan', [LaporanKegiatanController::class, 'kecamatan'])->name('laporan-kegiatan.kecamatan');
+    Route::get('laporan-kegiatan/wilayah/kelurahan/{kec}', [LaporanKegiatanController::class, 'kelurahan'])->name('laporan-kegiatan.kelurahan');
+    Route::get('laporan-kegiatan/export', [LaporanKegiatanController::class, 'export'])->name('laporan-kegiatan.export');
+    Route::get('laporan-kegiatan/statistik', [LaporanKegiatanController::class, 'statistik'])->name('laporan-kegiatan.statistik');
+    Route::get('laporan-kegiatan/sub/{kegiatan}', [LaporanKegiatanController::class, 'subKegiatan'])->name('laporan-kegiatan.sub');
+    Route::get('laporan-kegiatan/{id}', [LaporanKegiatanController::class, 'show'])->name('laporan-kegiatan.show');
+    Route::put('laporan-kegiatan/{id}', [LaporanKegiatanController::class, 'update'])->name('laporan-kegiatan.update');
+    Route::delete('laporan-kegiatan/{id}', [LaporanKegiatanController::class, 'destroy'])->name('laporan-kegiatan.destroy');
 });
 
 // Hanya untuk yang SUDAH login

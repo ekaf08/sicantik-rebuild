@@ -215,10 +215,12 @@
 
     {{-- Filter statistik & grafik --}}
     <div class="pkk-filters">
-        <div class="pkk-sel"><i class="ki-outline ki-geolocation fs-3"></i>
-            <select id="stKec"><option value="">Semua Kecamatan</option></select></div>
-        <div class="pkk-sel"><i class="ki-outline ki-map fs-3"></i>
-            <select id="stKel" disabled><option value="">Semua Kelurahan</option></select></div>
+        @if($isKota)
+            <div class="pkk-sel"><i class="ki-outline ki-geolocation fs-3"></i>
+                <select id="stKec"><option value="">Semua Kecamatan</option></select></div>
+            <div class="pkk-sel"><i class="ki-outline ki-map fs-3"></i>
+                <select id="stKel" disabled><option value="">Semua Kelurahan</option></select></div>
+        @endif
         <div class="pkk-sel"><i class="ki-outline ki-calendar fs-3"></i>
             <select id="stThn">
                 <option value="">Semua Tahun</option>
@@ -291,9 +293,10 @@
         <div class="pkk-tools">
             <button type="button" id="btnTambah" class="pkk-btn-main" data-bs-toggle="modal" data-bs-target="#modalTambah">＋ Tambah Laporan Kegiatan</button>
             <input type="text" id="cariLaporan" class="grow" placeholder="Cari kegiatan, tempat, atau nama...">
-            <select id="fKec"><option value="">Pilih Kecamatan</option></select>
-            <select id="fKel" disabled><option value="">Pilih Kelurahan</option></select>
-
+            @if($isKota)
+                <select id="fKec"><option value="">Pilih Kecamatan</option></select>
+                <select id="fKel" disabled><option value="">Pilih Kelurahan</option></select>
+            @endif
             <input type="month" id="fBulan">
 
             <select id="fPokja">
@@ -582,28 +585,30 @@ document.addEventListener('DOMContentLoaded', function () {
     selPokja.addEventListener('change', refreshSub);
     selKegiatan.addEventListener('change', refreshSub);
 
-    /* ---------- Filter wilayah: Kecamatan lalu Kelurahan ---------- */
+   /* ---------- Filter wilayah: Kecamatan lalu Kelurahan ---------- */
     var WILAYAH_URL = "{{ url('laporan-kegiatan/wilayah') }}";
 
-    fetch(WILAYAH_URL + '/kecamatan', { headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.json(); })
-        .then(function (list) {
-            list.forEach(function (k) { fKec.add(new Option(k.nama_kec, k.id_kec)); });
-        });
+    if (fKec) {
+        fetch(WILAYAH_URL + '/kecamatan', { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (list) {
+                list.forEach(function (k) { fKec.add(new Option(k.nama_kec, k.id_kec)); });
+            });
 
-    fKec.addEventListener('change', function () {
-        fKel.innerHTML = '<option value="">Pilih Kelurahan</option>';
-        fKel.disabled = true;
-        if (this.value) {
-            fetch(WILAYAH_URL + '/kelurahan/' + this.value, { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.json(); })
-                .then(function (list) {
-                    list.forEach(function (k) { fKel.add(new Option(k.nama_kel, k.id_kel)); });
-                    fKel.disabled = false;
-                });
-        }
-        tabel.draw();
-    });
+        fKec.addEventListener('change', function () {
+            fKel.innerHTML = '<option value="">Pilih Kelurahan</option>';
+            fKel.disabled = true;
+            if (this.value) {
+                fetch(WILAYAH_URL + '/kelurahan/' + this.value, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json(); })
+                    .then(function (list) {
+                        list.forEach(function (k) { fKel.add(new Option(k.nama_kel, k.id_kel)); });
+                        fKel.disabled = false;
+                    });
+            }
+            tabel.draw();
+        });
+    }
 
 
     /* ---------- Validasi ukuran file 2MB ---------- */
@@ -612,7 +617,6 @@ document.addEventListener('DOMContentLoaded', function () {
             var f = this.files[0];
             if (!f) { return; }
 
-            // cek ekstensi sesuai atribut accept (accept saja bisa dilewati lewat "All files")
             var boleh = (this.getAttribute('accept') || '').split(',')
                 .map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
             var ext = '.' + f.name.split('.').pop().toLowerCase();
@@ -655,8 +659,8 @@ document.addEventListener('DOMContentLoaded', function () {
         ajax: {
             url: "{{ route('laporan-kegiatan.index') }}",
             data: function (d) {
-                d.kecamatan = fKec.value;
-                d.kelurahan = fKel.value;
+                d.kecamatan = fKec ? fKec.value : '';
+                d.kelurahan = fKel ? fKel.value : '';
                 d.bulan     = fBulan.value;
                 d.pokja     = fPokja.value;
             }
@@ -690,14 +694,16 @@ document.addEventListener('DOMContentLoaded', function () {
         timer = setTimeout(function () { tabel.search(v).draw(); }, 350);
     });
 
-    [fKel, fBulan, fPokja].forEach(function (el) {
+    [fKel, fBulan, fPokja].filter(Boolean).forEach(function (el) {
         el.addEventListener('change', function () { tabel.draw(); });
     });
 
     // Export mengikuti filter yang sedang aktif
     document.getElementById('btnExport').addEventListener('click', function () {
         var p = new URLSearchParams({
-            kecamatan: fKec.value, kelurahan: fKel.value, bulan: fBulan.value,
+            kecamatan: fKec ? fKec.value : '',
+            kelurahan: fKel ? fKel.value : '',
+            bulan: fBulan.value,
             pokja: fPokja.value,
             q: document.getElementById('cariLaporan').value
         });
@@ -719,12 +725,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* ---------- Tombol Tambah ---------- */
-      document.getElementById('btnTambah').addEventListener('click', function () {
-      updateUrl = null;
-      modalEl.querySelector('.modal-title').textContent = 'Tambah Data Kegiatan';
-      batasTanggal();
-      toggleNotulen();
-  });
+    document.getElementById('btnTambah').addEventListener('click', function () {
+        updateUrl = null;
+        modalEl.querySelector('.modal-title').textContent = 'Tambah Data Kegiatan';
+        batasTanggal();
+        toggleNotulen();
+    });
 
     /* ---------- Isi form untuk Edit ---------- */
     function isiForm(d) {
@@ -841,10 +847,10 @@ document.addEventListener('DOMContentLoaded', function () {
             .then(function (res) {
                 btn.disabled = false;
                 if (res.ok) {
-                modal.hide();
-                tabel.ajax.reload(null, false);
-                muatStatistik();
-                notif(res.j.message, 'success');
+                    modal.hide();
+                    tabel.ajax.reload(null, false);
+                    muatStatistik();
+                    notif(res.j.message, 'success');
                 } else if (res.status === 422 && res.j.errors) {
                     notif(Object.values(res.j.errors).flat().join('\n'), 'error');
                 } else {
@@ -867,38 +873,40 @@ document.addEventListener('DOMContentLoaded', function () {
         toggleNotulen();
     });
 
-    /* ---------- Statistik & grafik: mengikuti 5 filter paling atas ---------- */
+    /* ---------- Statistik & grafik: mengikuti filter paling atas ---------- */
     var stKec   = document.getElementById('stKec');
     var stKel   = document.getElementById('stKel');
     var stThn   = document.getElementById('stThn');
     var stBln   = document.getElementById('stBln');
     var stPokja = document.getElementById('stPokja');
     var STAT_URL = "{{ route('laporan-kegiatan.statistik') }}";
-    var cPokja = null, cTren = null;   // diisi saat grafik dibuat di bawah
+    var cPokja = null, cTren = null;
     var WARNA_POKJA = ['#3fae5f', '#7765d8', '#4a90e2', '#2fc4b2', '#f6993f'];
     var NAMA_BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 
-    fetch(WILAYAH_URL + '/kecamatan', { headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.json(); })
-        .then(function (list) {
-            list.forEach(function (k) { stKec.add(new Option(k.nama_kec, k.id_kec)); });
+    if (stKec) {
+        fetch(WILAYAH_URL + '/kecamatan', { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (list) {
+                list.forEach(function (k) { stKec.add(new Option(k.nama_kec, k.id_kec)); });
+            });
+
+        stKec.addEventListener('change', function () {
+            stKel.innerHTML = '<option value="">Semua Kelurahan</option>';
+            stKel.disabled = true;
+            if (this.value) {
+                fetch(WILAYAH_URL + '/kelurahan/' + this.value, { headers: { 'Accept': 'application/json' } })
+                    .then(function (r) { return r.json(); })
+                    .then(function (list) {
+                        list.forEach(function (k) { stKel.add(new Option(k.nama_kel, k.id_kel)); });
+                        stKel.disabled = false;
+                    });
+            }
+            muatStatistik();
         });
+    }
 
-    stKec.addEventListener('change', function () {
-        stKel.innerHTML = '<option value="">Semua Kelurahan</option>';
-        stKel.disabled = true;
-        if (this.value) {
-            fetch(WILAYAH_URL + '/kelurahan/' + this.value, { headers: { 'Accept': 'application/json' } })
-                .then(function (r) { return r.json(); })
-                .then(function (list) {
-                    list.forEach(function (k) { stKel.add(new Option(k.nama_kel, k.id_kel)); });
-                    stKel.disabled = false;
-                });
-        }
-        muatStatistik();
-    });
-
-    [stKel, stThn, stBln, stPokja].forEach(function (el) {
+    [stKel, stThn, stBln, stPokja].filter(Boolean).forEach(function (el) {
         el.addEventListener('change', muatStatistik);
     });
 
@@ -912,7 +920,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function muatStatistik() {
         var p = new URLSearchParams({
-            kecamatan: stKec.value, kelurahan: stKel.value,
+            kecamatan: stKec ? stKec.value : '',
+            kelurahan: stKel ? stKel.value : '',
             tahun: stThn.value, bulan: stBln.value, pokja: stPokja.value
         });
 
@@ -948,7 +957,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     muatStatistik();
 
-    /* ---------- Grafik (data contoh) ---------- */
+    /* ---------- Grafik ---------- */
     if (typeof Chart === 'undefined') { return; }
 
     cPokja = new Chart(document.getElementById('chartPokja'), {
