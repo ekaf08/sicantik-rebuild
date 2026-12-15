@@ -112,6 +112,7 @@
         </thead>
         <!--end::Table head-->
         <!--begin::Table body-->
+<!--begin::Table body-->
         <tbody>
         @foreach ($baris as $i => $b)
             @php
@@ -123,9 +124,9 @@
                 <td>{{ $i + 1 }}</td>
                 <td class="text-start fw-bold text-uppercase">
                     @if ($lv === 'kecamatan')
-                            <a href="{{ route('pokja-2.kelurahan', ['idKec' => $b->id_kec, 'tab' => 'pokja2']) }}" class="text-primary">{{ $nama }}</a>
+                        <a href="{{ route('pokja-2.kelurahan', ['idKec' => $b->id_kec, 'tab' => 'pokja2']) }}" class="text-primary">{{ $nama }}</a>
                     @else
-                            {{ $nama }}
+                        {{ $nama }}
                     @endif
                 </td>
 
@@ -144,7 +145,67 @@
                 <td>{{ $dataPokja2[$id]->keterangan ?? 0 }}</td>
             </tr>
         @endforeach
+
+        {{-- BARIS TAMBAHAN: TP PKK KECAMATAN / TP PKK KOTA --}}
+        @php
+            $lvTp = $level ?? 'kecamatan';
+            $tpRow = $dataPokja2['tp_pkk'] ?? null;
+
+            if (!$tpRow && $lvTp === 'kelurahan' && !empty($kec->id_kec)) {
+                $tpRow = (object) [
+                    'kader_koperasi' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                        ->where('id_kec', $kec->id_kec)
+                        ->whereNull('id_kel')
+                        ->where('periode', 2026)
+                        ->where('jenis_kader', 'kader_koperasi')
+                        ->whereNull('deleted_at')
+                        ->count(),
+                    'kader_keterampilan' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                        ->where('id_kec', $kec->id_kec)
+                        ->whereNull('id_kel')
+                        ->where('periode', 2026)
+                        ->where('jenis_kader', 'kader_keterampilan')
+                        ->whereNull('deleted_at')
+                        ->count(),
+                ];
+            }
+        @endphp
+
+        @if (!empty($tpRow))
+            @php
+                $namaTpPkk    = $lvTp === 'kelurahan' ? 'TP PKK KECAMATAN' : 'TP PKK KOTA';
+                $kecIdTp      = $lvTp === 'kelurahan' ? $kec->id_kec : 32;
+                $kolomAktifTp = ['kader_koperasi', 'kader_keterampilan'];
+            @endphp
+            <tr class="fw-bold baris-tp-kec">
+                <td></td>
+                <td class="text-start fw-bold text-uppercase">{{ $namaTpPkk }}</td>
+
+                @foreach ($kolomPokja2 as $idx => $k)
+                    @php
+                        $noKolom = $idx + 3;
+                        $bolehIsi = in_array($noKolom, [21, 22]) || in_array($k->alias, $kolomAktifTp);
+                    @endphp
+
+                    @if ($bolehIsi && !$k->is_disable)
+                        <td class="agregat-trigger fw-bold text-primary"
+                            data-id="{{ $k->id }}"
+                            data-kec-id="{{ $kecIdTp }}"
+                            data-kec-nama="{{ $namaTpPkk }}"
+                            data-kel-id="0"
+                            data-is-tp="1">
+                            {{ number_format($tpRow->{$k->alias} ?? 0, 0, ',', '.') }}
+                        </td>
+                    @else
+                        <td class="bg-light"></td>
+                    @endif
+                @endforeach
+
+                <td>{{ $tpRow->keterangan ?? '' }}</td>
+            </tr>
+        @endif
         </tbody>
+        <!--end::Table body-->
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
         <tfoot>

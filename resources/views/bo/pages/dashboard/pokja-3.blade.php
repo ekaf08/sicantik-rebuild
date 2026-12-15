@@ -42,7 +42,7 @@
         </thead>
         <!--end::Table head-->
         <!--begin::Table body-->
-      <tbody>
+        <tbody>
             @foreach ($baris as $i => $b)
                 @php
                     $lv   = $level ?? 'kecamatan';
@@ -72,6 +72,58 @@
                     @endforeach
                 </tr>
             @endforeach
+
+            @php
+                $lv     = $level ?? 'kecamatan';
+                $tpKota = $dataPokja3['tp_pkk'] ?? null;
+                $tpKec  = $dataPokja3['tp_pkk'] ?? null;
+            @endphp
+
+            @if ($lv !== 'kelurahan' && $tpKota)
+                <tr>
+                    <td>{{ count($baris) + 1 }}</td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KOTA</td>
+                    @foreach ($kolomPokja3 as $k)
+                        @if ((bool) $k->is_kader)
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                                @unless ($k->is_disable)
+                                    data-id="{{ $k->id }}"
+                                    data-kec-id="{{ $tpKota->id_kec ?? 32 }}"
+                                    data-kec-nama="TP PKK KOTA"
+                                    data-kel-id="0"
+                                    data-is-tp="1"
+                                @endunless>
+                                {{ number_format($tpKota->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td>-</td>
+                        @endif
+                    @endforeach
+                </tr>
+            @endif
+
+            @if ($lv === 'kelurahan' && $tpKec)
+                <tr>
+                    <td>{{ count($baris) + 1 }}</td>
+                    <td class="text-start fw-bold text-uppercase">TP PKK KECAMATAN</td>
+                    @foreach ($kolomPokja3 as $k)
+                        @if ((bool) $k->is_kader)
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                                @unless ($k->is_disable)
+                                    data-id="{{ $k->id }}"
+                                    data-kec-id="{{ $kec->id_kec }}"
+                                    data-kec-nama="TP PKK KECAMATAN {{ strtoupper($kec->nama_kec) }}"
+                                    data-kel-id="0"
+                                    data-is-tp="1"
+                                @endunless>
+                                {{ number_format($tpKec->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td>-</td>
+                        @endif
+                    @endforeach
+                </tr>
+            @endif
         </tbody>
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
@@ -79,7 +131,7 @@
             <tr class="fw-bold fs-6 bg-light-success text-dark">
                 <td colspan="2" class="text-center">JUMLAH SELURUHNYA</td>
                 @foreach ($kolomPokja3 as $k)
-                    <td>{{ number_format($dataPokja3->sum($k->alias), 0, ',', '.') }}</td>
+                    <td>{{ number_format($dataPokja3->sum(fn ($r) => (int) ($r->{$k->alias} ?? 0)), 0, ',', '.') }}</td>
                 @endforeach
             </tr>
         </tfoot>
