@@ -136,7 +136,9 @@
                         <th class="ps-4 min-w-50px rounded-start">No</th>
                         <th class="min-w-250px">Judul & Gambar</th>
                         <th class="min-w-150px">Kategori Usia</th>
-                        <th class="min-w-300px text-center">Deskripsi / Bahan</th>
+                        <th class="min-w-250px">Deskripsi</th>
+                        <th class="min-w-250px">Bahan-bahan</th>
+                        <th class="min-w-300px">Langkah Pembuatan</th>
                         <th class="min-w-150px {{ $showAksi ? '' : 'rounded-end' }}">Dibuat Oleh</th>
                         @if($showAksi)
                             <th class="min-w-100px text-center rounded-end">Aksi</th>
@@ -149,10 +151,10 @@
                 <tbody>
                     @forelse($dataMpasi as $index => $item)
                         <tr>
-                            <td class="ps-4">
+                            <td class="ps-4 align-top">
                                 <span class="text-gray-800 fw-bold fs-6">{{ $index + 1 }}</span>
                             </td>
-                            <td>
+                            <td class="align-top">
                                 <div class="d-flex align-items-center">
                                     @php
                                         $imgSrc = $item->mpasi_foto ? asset('storage/' . $item->mpasi_foto) : $fallbackImg;
@@ -169,7 +171,6 @@
                                             {{ Str::limit($item->judul, 120) }}
                                         </a>
                                         <div class="d-flex align-items-center gap-2">
-                                            <span class="text-muted fw-semibold fs-7">Resep MPASI</span>
                                             @if($item->url_video) 
                                                 <button type="button" class="btn btn-link p-0 text-danger fs-8 fw-bold btn-play-video" 
                                                         data-embed="{{ $item->embed_video_url }}"
@@ -181,7 +182,7 @@
                                     </div>
                                 </div>
                             </td>
-                            <td>
+                            <td class="align-top">
                                 @php
                                     $badgeClass = match($item->kategori_usia) {
                                         '6-8_bulan'   => 'badge-light-warning',
@@ -194,18 +195,22 @@
                                     {{ $listKategori[$item->kategori_usia] ?? $item->kategori_usia }}
                                 </span>
                             </td>
-                            <td>
-                                <span class="text-gray-700 fw-semibold d-block fs-7 text-wrap max-w-300px">
-                                    {{ Str::limit($item->deskripsi ?? $item->bahan, 120) }}
-                                </span>
+                            <td class="align-top">
+                                <div class="text-gray-700 fw-semibold fs-7 text-wrap" style="white-space: pre-line; min-width: 220px;">{{ $item->deskripsi ?: '-' }}</div>
                             </td>
-                            <td>
+                            <td class="align-top">
+                                <div class="text-gray-700 fw-semibold fs-7 text-wrap" style="white-space: pre-line; min-width: 220px;">{{ $item->bahan ?: '-' }}</div>
+                            </td>
+                            <td class="align-top">
+                                <div class="text-gray-700 fw-semibold fs-7 text-wrap" style="white-space: pre-line; min-width: 260px;">{{ $item->langkah ?: '-' }}</div>
+                            </td>
+                            <td class="align-top">
                                 <span class="text-gray-900 fw-bold d-block fs-7 text-uppercase">
                                     {{ $item->creator->name ?? 'Kominfo Kota Surabaya' }}
                                 </span>
                             </td>
                             @if($showAksi)
-                                <td class="text-center">
+                                <td class="text-center align-top">
                                     {{-- Tombol Edit --}}
                                     @if($canUpdate)
                                         <button type="button" class="btn btn-icon btn-bg-light btn-active-color-primary btn-sm me-1 btn-edit"
@@ -231,7 +236,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ $showAksi ? 6 : 5 }}" class="text-center py-10 text-muted fs-6">
+                            <td colspan="{{ $showAksi ? 8 : 7 }}" class="text-center py-10 text-muted fs-6">
                                 Belum ada data resep MPASI. Klik tombol <strong>+ Tambah Resep MPASI</strong> untuk menambahkan data baru.
                             </td>
                         </tr>
