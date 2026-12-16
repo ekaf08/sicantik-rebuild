@@ -225,6 +225,7 @@ class Pokja3Controller extends Controller
             );
 
             $user = Auth::user();
+<<<<<<< Updated upstream
             abort_if(!$user, 401, 'Unauthenticated.');
             abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengisi data TP PKK Kota/Kecamatan.');
 
@@ -235,6 +236,11 @@ class Pokja3Controller extends Controller
                     403,
                     'Anda tidak memiliki hak akses untuk mengisi data TP PKK Kota.'
                 );
+=======
+            if ((int) $validated['id_kec'] === 32) {
+                $isKota = $user && empty($user->id_kel) && (empty($user->id_kec) || (int) $user->id_kec === 32);
+                abort_unless($isKota, 403, 'Hanya akun tingkat Kota yang dapat mengisi data TP PKK Kota.');
+>>>>>>> Stashed changes
             } else {
                 $kecAda = DB::table('m_kecamatan')
                     ->where('id_kec', $validated['id_kec'])
@@ -242,7 +248,13 @@ class Pokja3Controller extends Controller
                     ->exists();
                 abort_unless($kecAda, 422, 'Kecamatan tidak valid.');
 
+<<<<<<< Updated upstream
                 if (!empty($user->id_kec) && (int) $user->id_kec !== 32) {
+=======
+                // Cek hak akses: hanya akun kecamatan bersangkutan (atau superadmin) yang boleh input TP PKK Kecamatan
+                if ($user && !empty($user->id_kec) && (int) $user->id_kec !== 32) {
+                    abort_if(!empty($user->id_kel), 403, 'Akun kelurahan tidak dapat mengisi data TP PKK Kecamatan.');
+>>>>>>> Stashed changes
                     abort_if((int) $user->id_kec !== (int) $validated['id_kec'], 403, 'Anda tidak memiliki hak akses untuk kecamatan ini.');
                 }
             }
@@ -276,7 +288,11 @@ class Pokja3Controller extends Controller
 
                 if ($idKelSimpan !== null) {
                     $this->syncJumlahKader($validated['id_kec'], $idKelSimpan, $periode, $jenisKader);
+<<<<<<< Updated upstream
                 } elseif ((int) $validated['id_kec'] === 32 && in_array($jenisKader, ['kader_koperasi', 'kader_keterampilan'], true)) {
+=======
+                } elseif ((int) $validated['id_kec'] === 32) {
+>>>>>>> Stashed changes
                     $this->syncJumlahKaderTpKota($periode, $jenisKader);
                 }
             });

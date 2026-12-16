@@ -186,10 +186,14 @@ class ModalController extends Controller
         $user        = $request->user();
         $isKelurahan = $user && !empty($user->id_kel);
         $isKecamatan = $user && !empty($user->id_kec) && empty($user->id_kel) && (int) $user->id_kec !== 32;
+<<<<<<< Updated upstream
         $isKota      = $user && (
             Access::isSuperUser()
             || (empty($user->id_kel) && in_array((int) ($user->id_kec ?? 0), [0, 32], true))
         );
+=======
+        $isKota      = $user && empty($user->id_kel) && (empty($user->id_kec) || (int) $user->id_kec === 32);
+>>>>>>> Stashed changes
 
         $kelSesuai = $isKelurahan && !$isTp && $kel > 0 && (int) $user->id_kel === $kel;
 
@@ -242,10 +246,26 @@ class ModalController extends Controller
         // Akun Kelurahan hanya kelurahannya; Akun Kecamatan HANYA TP PKK KECAMATAN; Akun Kota HANYA TP PKK KOTA
         $bisaTambah = $tpKecPokja2
             || $tpKotaPokja2
+<<<<<<< Updated upstream
             || (($tpKecDataUmum || $tpKotaDataUmum) && $kaderDataUmum)
             || $tpPokja3
             || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
             || (!$isKecamatan && !$isKelurahan && !$isTp && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehTambah);
+=======
+            || ($tpKecDataUmum && $kaderDataUmum)
+            || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
+            || (!$isKecamatan && !$isKelurahan && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehTambah);
+        $bisaEdit   = $tpKecPokja2
+            || $tpKotaPokja2
+            || ($tpKecDataUmum && $kaderDataUmum)
+            || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
+            || (!$isKecamatan && !$isKelurahan && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehUbah);
+        $bisaHapus  = $tpKecPokja2
+            || $tpKotaPokja2
+            || ($tpKecDataUmum && $kaderDataUmum)
+            || ($kelSesuai && ($kaderDataUmum || $kaderPokja2 || $kaderPokja3 || $isDetailPokja4 || $isKfPokja2))
+            || (!$isKecamatan && !$isKelurahan && ($kaderDataUmum || $kaderPokja2 || $isKfPokja2) && $kel > 0 && $bolehHapus);
+>>>>>>> Stashed changes
 
         $bisaEdit = $tpKecPokja2
             || $tpKotaPokja2
