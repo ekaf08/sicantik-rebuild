@@ -47,7 +47,6 @@
                 <th colspan="2" class="bg-light-success">Madya</th>
                 <th colspan="2" class="bg-light-danger">Utama</th>
                 <th colspan="2" class="bg-light-pink">Mandiri</th>
-
             </tr>
             <tr class="fw-bold fs-7 text-uppercase text-center">
                 <th class="bg-light-info">Jml KLP Belajar</th>
@@ -72,140 +71,117 @@
                 <th class="bg-light-white">Anggota</th>
             </tr>
             <tr class="fw-semibold fs-7 text-gray bg-light text-center">
-                <td>1</td>
-                <td>2</td>
-                <td>3</td>
-                <td>4</td>
-                <td>5</td>
-                <td>6</td>
-                <td>7</td>
-                <td>8</td>
-                <td>9</td>
-                <td>10</td>
-                <td>11</td>
-                <td>12</td>
-                <td>13</td>
-                <td>14</td>
-                <td>15</td>
-                <td>16</td>
-                <td>17</td>
-                <td>18</td>
-                <td>19</td>
-                <td>20</td>
-                <td>21</td>
-                <td>22</td>
-                <td>23</td>
-                <td>24</td>
-                <td>25</td>
-                <td>26</td>
-                <td>27</td>
-                <td>28</td>
-                <td>29</td>
-                <td>30</td>
-                <td>31</td>
-                <td>32</td>
-                <td>33</td>
-                <td>34</td>
-                <td>35</td>
-                <td>36</td>
+                @for ($n = 1; $n <= 36; $n++)
+                    <td>{{ $n }}</td>
+                @endfor
             </tr>
         </thead>
         <!--end::Table head-->
         <!--begin::Table body-->
-<!--begin::Table body-->
         <tbody>
-        @foreach ($baris as $i => $b)
-            @php
-                $lv   = $level ?? 'kecamatan';
-                $id   = $lv === 'kelurahan' ? $b->id_kel : $b->id_kec;
-                $nama = $lv === 'kelurahan' ? $b->nama_kel : $b->nama_kec;
-            @endphp
-            <tr>
-                <td>{{ $i + 1 }}</td>
-                <td class="text-start fw-bold text-uppercase">
-                    @if ($lv === 'kecamatan')
-                        <a href="{{ route('pokja-2.kelurahan', ['idKec' => $b->id_kec, 'tab' => 'pokja2']) }}" class="text-primary">{{ $nama }}</a>
-                    @else
-                        {{ $nama }}
-                    @endif
-                </td>
-
-                @foreach ($kolomPokja2 as $k)
-                    <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
-                        @unless ($k->is_disable)
-                            data-id="{{ $k->id }}"
-                            data-kec-id="{{ $lv === 'kelurahan' ? $kec->id_kec : $b->id_kec }}"
-                            data-kec-nama="{{ $nama }}"
-                            data-kel-id="{{ $lv === 'kelurahan' ? $b->id_kel : 0 }}"
-                        @endunless>
-                        {{ number_format($dataPokja2[$id]->{$k->alias} ?? 0, 0, ',', '.') }}
+            @foreach ($baris as $i => $b)
+                @php
+                    $lv   = $level ?? 'kecamatan';
+                    $id   = $lv === 'kelurahan' ? $b->id_kel : $b->id_kec;
+                    $nama = $lv === 'kelurahan' ? $b->nama_kel : $b->nama_kec;
+                @endphp
+                <tr>
+                    <td>{{ $i + 1 }}</td>
+                    <td class="text-start fw-bold text-uppercase">
+                        @if ($lv === 'kecamatan')
+                            <a href="{{ route('pokja-2.kelurahan', ['idKec' => $b->id_kec, 'tab' => 'pokja2']) }}" class="text-primary">{{ $nama }}</a>
+                        @else
+                            {{ $nama }}
+                        @endif
                     </td>
-                @endforeach
 
-                <td>{{ $dataPokja2[$id]->keterangan ?? 0 }}</td>
-            </tr>
-        @endforeach
-
-        {{-- BARIS TAMBAHAN: TP PKK KECAMATAN / TP PKK KOTA --}}
-        @php
-            $lvTp = $level ?? 'kecamatan';
-            $tpRow = $dataPokja2['tp_pkk'] ?? null;
-
-            if (!$tpRow && $lvTp === 'kelurahan' && !empty($kec->id_kec)) {
-                $tpRow = (object) [
-                    'kader_koperasi' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
-                        ->where('id_kec', $kec->id_kec)
-                        ->whereNull('id_kel')
-                        ->where('periode', 2026)
-                        ->where('jenis_kader', 'kader_koperasi')
-                        ->whereNull('deleted_at')
-                        ->count(),
-                    'kader_keterampilan' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
-                        ->where('id_kec', $kec->id_kec)
-                        ->whereNull('id_kel')
-                        ->where('periode', 2026)
-                        ->where('jenis_kader', 'kader_keterampilan')
-                        ->whereNull('deleted_at')
-                        ->count(),
-                ];
-            }
-        @endphp
-
-        @if (!empty($tpRow))
-            @php
-                $namaTpPkk    = $lvTp === 'kelurahan' ? 'TP PKK KECAMATAN' : 'TP PKK KOTA';
-                $kecIdTp      = $lvTp === 'kelurahan' ? $kec->id_kec : 32;
-                $kolomAktifTp = ['kader_koperasi', 'kader_keterampilan'];
-            @endphp
-            <tr class="fw-bold baris-tp-kec">
-                <td></td>
-                <td class="text-start fw-bold text-uppercase">{{ $namaTpPkk }}</td>
-
-                @foreach ($kolomPokja2 as $idx => $k)
-                    @php
-                        $noKolom = $idx + 3;
-                        $bolehIsi = in_array($noKolom, [21, 22]) || in_array($k->alias, $kolomAktifTp);
-                    @endphp
-
-                    @if ($bolehIsi && !$k->is_disable)
-                        <td class="agregat-trigger fw-bold text-primary"
-                            data-id="{{ $k->id }}"
-                            data-kec-id="{{ $kecIdTp }}"
-                            data-kec-nama="{{ $namaTpPkk }}"
-                            data-kel-id="0"
-                            data-is-tp="1">
-                            {{ number_format($tpRow->{$k->alias} ?? 0, 0, ',', '.') }}
+                    @foreach ($kolomPokja2 as $k)
+                        @php
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-gray-800',
+                            };
+                        @endphp
+                        <td @class(['agregat-trigger fw-bold' => !$k->is_disable, $warnaAngka])
+                            @unless ($k->is_disable)
+                                data-id="{{ $k->id }}"
+                                data-kec-id="{{ $lv === 'kelurahan' ? $kec->id_kec : $b->id_kec }}"
+                                data-kec-nama="{{ $nama }}"
+                                data-kel-id="{{ $lv === 'kelurahan' ? $b->id_kel : 0 }}"
+                            @endunless>
+                            {{ number_format($dataPokja2[$id]->{$k->alias} ?? 0, 0, ',', '.') }}
                         </td>
-                    @else
-                        <td class="bg-light"></td>
-                    @endif
-                @endforeach
+                    @endforeach
 
-                <td>{{ $tpRow->keterangan ?? '' }}</td>
-            </tr>
-        @endif
+                    <td>{{ $dataPokja2[$id]->keterangan ?? 0 }}</td>
+                </tr>
+            @endforeach
+
+            {{-- BARIS TAMBAHAN: TP PKK KECAMATAN / TP PKK KOTA --}}
+            @php
+                $lvTp = $level ?? 'kecamatan';
+                $tpRow = $dataPokja2['tp_pkk'] ?? null;
+
+                if (!$tpRow && $lvTp === 'kelurahan' && !empty($kec->id_kec)) {
+                    $tpRow = (object) [
+                        'kader_koperasi' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                            ->where('id_kec', $kec->id_kec)
+                            ->whereNull('id_kel')
+                            ->where('periode', 2026)
+                            ->where('jenis_kader', 'kader_koperasi')
+                            ->whereNull('deleted_at')
+                            ->count(),
+                        'kader_keterampilan' => \Illuminate\Support\Facades\DB::table('d_kader_2026')
+                            ->where('id_kec', $kec->id_kec)
+                            ->whereNull('id_kel')
+                            ->where('periode', 2026)
+                            ->where('jenis_kader', 'kader_keterampilan')
+                            ->whereNull('deleted_at')
+                            ->count(),
+                    ];
+                }
+            @endphp
+
+            @if (!empty($tpRow))
+                @php
+                    $namaTpPkk    = $lvTp === 'kelurahan' ? 'TP PKK KECAMATAN' : 'TP PKK KOTA';
+                    $kecIdTp      = $lvTp === 'kelurahan' ? $kec->id_kec : 32;
+                    $kolomAktifTp = ['kader_koperasi', 'kader_keterampilan'];
+                @endphp
+                <tr class="fw-bold baris-tp-kec">
+                    <td></td>
+                    <td class="text-start fw-bold text-uppercase">{{ $namaTpPkk }}</td>
+
+                    @foreach ($kolomPokja2 as $idx => $k)
+                        @php
+                            $noKolom = $idx + 3;
+                            $bolehIsi = in_array($noKolom, [21, 22]) || in_array($k->alias, $kolomAktifTp);
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-muted',
+                            };
+                        @endphp
+
+                        @if ($bolehIsi && !$k->is_disable)
+                            <td class="agregat-trigger fw-bold {{ $warnaAngka }}"
+                                data-id="{{ $k->id }}"
+                                data-kec-id="{{ $kecIdTp }}"
+                                data-kec-nama="{{ $namaTpPkk }}"
+                                data-kel-id="0"
+                                data-is-tp="1">
+                                {{ number_format($tpRow->{$k->alias} ?? 0, 0, ',', '.') }}
+                            </td>
+                        @else
+                            <td class="bg-light"></td>
+                        @endif
+                    @endforeach
+
+                    <td>{{ $tpRow->keterangan ?? '' }}</td>
+                </tr>
+            @endif
         </tbody>
-        <!--end::Table body-->
         <!--end::Table body-->
         <!--begin::Table foot (Total)-->
         <tfoot>

@@ -97,7 +97,14 @@
                     </td>
 
                     @foreach ($kolom as $k)
-                        <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                        @php
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-gray-800',
+                            };
+                        @endphp
+                        <td @class(['agregat-trigger fw-bold' => !$k->is_disable, $warnaAngka])
                             @unless ($k->is_disable)
                                 data-id="{{ $k->id }}"
                                 data-kec-id="{{ $lv === 'kelurahan' ? $kec->id_kec : $b->id_kec }}"
@@ -112,7 +119,6 @@
                 </tr>
             @endforeach
 
-            {{-- BARIS TAMBAHAN: TP PKK KOTA (HANYA AKUN/TAMPILAN KOTA) --}}
             @php
                 $lvTpKota   = $level ?? 'kecamatan';
                 $userTpKota = auth()->user();
@@ -170,10 +176,15 @@
                             $noKolom  = $idx + 3;
                             $bolehIsi = in_array($noKolom, [14, 15, 16, 17, 20, 21, 22, 23], true)
                                 || in_array($k->alias, $kolomAktifTpKota, true);
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-muted',
+                            };
                         @endphp
 
                         @if ($bolehIsi)
-                            <td class="agregat-trigger fw-bold"
+                            <td class="agregat-trigger fw-bold {{ $warnaAngka }}"
                                 data-id="{{ $k->id }}"
                                 data-kec-id="32"
                                 data-kec-nama="TP PKK KOTA"
@@ -211,10 +222,15 @@
                             $noKolom  = $idx + 3;
                             $bolehIsi = in_array($noKolom, [14, 15, 16, 17, 20, 21, 22, 23], true)
                                 || in_array($k->alias, $kolomAktifTp, true);
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-muted',
+                            };
                         @endphp
 
                         @if ($bolehIsi)
-                            <td class="agregat-trigger fw-bold"
+                            <td class="agregat-trigger fw-bold {{ $warnaAngka }}"
                                 data-id="{{ $k->id }}"
                                 data-kec-id="{{ $kec->id_kec }}"
                                 data-kec-nama="TP PKK KECAMATAN"
