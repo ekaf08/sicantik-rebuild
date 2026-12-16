@@ -1,8 +1,6 @@
-<!-- Load SweetAlert2 -->
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
 <style>
-/* Kartu tahun: kuning pastel senada banner, mengambang, terangkat saat disentuh */
 .card.card-tahun {
     position: relative; overflow: hidden; cursor: pointer;
     background: #fbf1de; border: 1px solid #f1deb0 !important; border-radius: 1rem;

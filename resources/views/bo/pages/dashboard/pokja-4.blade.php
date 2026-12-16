@@ -58,7 +58,7 @@
             </tr>
         </thead>
         <!--end::Table head-->
-<!--begin::Table body-->
+        <!--begin::Table body-->
         <tbody>
             @foreach ($baris as $i => $b)
                 @php
@@ -77,7 +77,14 @@
                     </td>
 
                     @foreach ($kolomPokja4 as $k)
-                        <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                        @php
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-muted',
+                            };
+                        @endphp
+                        <td @class(['agregat-trigger fw-bold' => !$k->is_disable, $warnaAngka])
                             @unless ($k->is_disable)
                                 data-id="{{ $k->id }}"
                                 data-kec-id="{{ $lv === 'kelurahan' ? $kec->id_kec : $b->id_kec }}"
@@ -101,8 +108,15 @@
                     <td>{{ count($baris) + 1 }}</td>
                     <td class="text-start fw-bold text-uppercase">TP PKK KOTA</td>
                     @foreach ($kolomPokja4 as $k)
+                        @php
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-gray-800',
+                            };
+                        @endphp
                         @if ((bool) $k->is_kader)
-                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable, $warnaAngka])
                                 @unless ($k->is_disable)
                                     data-id="{{ $k->id }}"
                                     data-kec-id="{{ $tpKota->id_kec ?? 32 }}"
@@ -124,8 +138,15 @@
                     <td>{{ count($baris) + 1 }}</td>
                     <td class="text-start fw-bold text-uppercase">TP PKK KECAMATAN</td>
                     @foreach ($kolomPokja4 as $k)
+                        @php
+                            $warnaAngka = match ((int) ($k->jenis_form ?? -1)) {
+                                1       => 'text-dark',
+                                2       => 'text-primary',
+                                default => 'text-muted',
+                            };
+                        @endphp
                         @if ((bool) $k->is_kader)
-                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable])
+                            <td @class(['agregat-trigger fw-bold' => !$k->is_disable, $warnaAngka])
                                 @unless ($k->is_disable)
                                     data-id="{{ $k->id }}"
                                     data-kec-id="{{ $kec->id_kec }}"
@@ -156,3 +177,16 @@
     </table>
 </div>
 <!--end::Table Container-->
+<div class="konten-panduan-tab d-none">
+    <div class="text-center">
+        <img src="{{ asset('img/new_d_pokja_4/all.jpg') }}"
+             alt="Petunjuk Pengisian Pokja 4 PKK halaman 1"
+             class="img-fluid border rounded d-block mx-auto mb-4"
+             style="width: 100%; max-width: 1500px;">
+
+        <img src="{{ asset('img/new_d_pokja_4/all2.jpg') }}"
+             alt="Petunjuk Pengisian Pokja 4 PKK halaman 2"
+             class="img-fluid border rounded d-block mx-auto"
+             style="width: 100%; max-width: 1500px;">
+    </div>
+</div>
